@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Itpz.Domain/Itpz.Domain.csproj" />
+    <Project Path="src/Itpz.Application/Itpz.Application.csproj" />
+    <Project Path="src/Itpz.Infrastructure/Itpz.Infrastructure.csproj" />
+    <Project Path="src/Itpz.Api/Itpz.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Itpz.Tests/Itpz.Tests.csproj" />
+  </Folder>
+</Solution>

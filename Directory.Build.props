@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!--
+      CS8509 - switch не покрывает все варианты union (Result, ApiResult): новый вариант ошибки нельзя забыть.
+      nullable - предупреждения о null считаются ошибками.
+    -->
+    <WarningsAsErrors>$(WarningsAsErrors);CS8509;nullable</WarningsAsErrors>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+</Project>
