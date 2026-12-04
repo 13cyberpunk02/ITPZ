@@ -10,7 +10,7 @@
 
 ![Тесты](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D1%8B-xUnit%20v3-5E1F87) ![Testcontainers](https://img.shields.io/badge/Testcontainers-PostgreSQL-2496ED?logo=docker&logoColor=white) ![Frontend](https://img.shields.io/badge/Frontend-Angular%20%2B%20Taiga%20UI-DD0031?logo=angular&logoColor=white)
 
-Система подготовки пояснительных записок по XML-схемам Минстроя для ООО «Институт Теплоэнергетики».
+Система подготовки пояснительных записок по XML-схемам Минстроя.
 ITPZ - краткое название проекта (в коде, образах, базе и cookie).
 
 Backend: ASP.NET Core 11 Minimal API, CQRS, вертикальные срезы, EF Core + PostgreSQL, SeaweedFS (S3).
