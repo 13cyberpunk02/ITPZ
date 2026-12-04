@@ -88,31 +88,66 @@ public static class NoteXml
     }
 
     /// <summary>
-    /// Краткое название раздела для списков: ФИО, если есть фамилия; иначе первое заполненное «…Name»-поле;
-    /// иначе первое заполненное значение внутри раздела.
+    /// Краткое название раздела для списков и заголовков: по собственным полям раздела (ФИО или наименование
+    /// с номером и датой), иначе по первому вложенному разделу, иначе первое заполненное значение.
     /// </summary>
     public static string? Title(XElement element)
     {
-        var leaves = element.Descendants().Where(child => !child.HasElements && !string.IsNullOrWhiteSpace(child.Value)).ToList();
+        // Сначала собственные поля раздела: наименование документа не должно подменяться ФИО
+        // участника или именем файла из вложенных разделов.
+        if (Describe(element) is { } own)
+        {
+            return Shorten(own);
+        }
+
+        // Раздел-обёртка над организацией или человеком («Заказчик» → «Организация») подписывается ими.
+        // Списки (например, перечень документов) не подписываются: у каждого документа своя подпись.
+        foreach (var child in element.Elements().Where(child => Parties.Contains(child.Name.LocalName)))
+        {
+            if (Describe(child) is { } party)
+            {
+                return Shorten(party);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Вложенные разделы с организацией или человеком, по которым подписывается раздел-обёртка.</summary>
+    private static readonly HashSet<string> Parties = ["Organization", "ForeignOrganization", "IP", "Person", "Owner"];
+
+    /// <summary>
+    /// Подпись по прямым полям раздела: ФИО человека или наименование с номером и датой -
+    /// «Градостроительный план № РФ-02 от 10.03.2026».
+    /// </summary>
+    private static string? Describe(XElement element)
+    {
+        string? Field(string name) => element.Element(element.Name.Namespace + name)?.Value.Trim() is { Length: > 0 } value ? value : null;
+
+        var leaves = element.Elements().Where(child => !child.HasElements && !string.IsNullOrWhiteSpace(child.Value)).ToList();
 
         if (leaves.Count == 0)
         {
             return null;
         }
 
-        var surname = leaves.FirstOrDefault(leaf => leaf.Name.LocalName == "Surname");
-        if (surname?.Parent is { } person)
+        if (Field("Surname") is not null)
         {
-            var parts = new[] { "Surname", "Name", "Patronymic" }
-                .Select(name => person.Element(name)?.Value.Trim())
-                .Where(part => !string.IsNullOrEmpty(part));
-
-            return Shorten(string.Join(' ', parts));
+            return string.Join(' ', new[] { Field("Surname"), Field("Name"), Field("Patronymic") }.Where(part => part is not null));
         }
 
-        var named = leaves.FirstOrDefault(leaf => leaf.Name.LocalName.EndsWith("Name", StringComparison.Ordinal));
+        var name = leaves.FirstOrDefault(leaf => leaf.Name.LocalName.EndsWith("Name", StringComparison.Ordinal))?.Value.Trim();
+        var number = Field("DocNumber") ?? Field("Number");
+        var date = Field("DocDate") is { } raw && DateOnly.TryParseExact(raw, "yyyy-MM-dd", out var day) ? day.ToString("dd.MM.yyyy") : null;
 
-        return Shorten((named ?? leaves[0]).Value);
+        if (name is null && number is null)
+        {
+            return leaves[0].Value;
+        }
+
+        string?[] parts = [name, number is null ? null : $"№ {number}", date is null ? null : $"от {date}"];
+
+        return string.Join(' ', parts.Where(part => part is not null));
     }
 
     private static string Shorten(string text)

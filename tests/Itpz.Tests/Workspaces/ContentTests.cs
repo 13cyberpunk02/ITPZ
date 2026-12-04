@@ -67,7 +67,8 @@ public sealed class ContentTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         list = await NodeAsync(client, id, documents);
         var titles = list.GetProperty("items").EnumerateArray().Select(item => item.TryGetProperty("title", out var title) && title.ValueKind == JsonValueKind.String ? title.GetString() : null).ToList();
-        Assert.Equal([null, "Градостроительный план"], titles);
+        Assert.Equal([null, "Градостроительный план № РФ-02"], titles);
+        Assert.Equal("Градостроительный план № РФ-02", (await NodeAsync(client, id, documents + "/Document[2]")).GetProperty("trail")[1].GetString());
 
         // Оставляем только второй документ: он становится первым и сохраняет содержимое.
         var kept = await SaveAsync(client, id, documents, new
@@ -77,7 +78,7 @@ public sealed class ContentTests(ApiFactory factory) : IClassFixture<ApiFactory>
         });
         var item = Assert.Single((await kept.JsonAsync()).GetProperty("items").EnumerateArray());
         Assert.Equal(documents + "/Document[1]", item.GetProperty("path").GetString());
-        Assert.Equal("Градостроительный план", item.GetProperty("title").GetString());
+        Assert.Equal("Градостроительный план № РФ-02", item.GetProperty("title").GetString());
     }
 
     [Fact]

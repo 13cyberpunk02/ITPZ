@@ -54,3 +54,35 @@ test('проверка: переход от ошибки к полю', async ({ 
   await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?`));
   await expect(page.getByLabel('Шифр пояснительной записки')).toBeFocused();
 });
+
+test('документы подписаны наименованием, номером и датой, а не «Документ №…»', async ({ page }) => {
+  const project = await createProject(page.request);
+  const content = `/api/workspaces/${project.id}/content`;
+  const put = async (path: string, items: object[]): Promise<void> => {
+    const node = await (await page.request.get(content, { params: { path } })).json();
+    const response = await page.request.put(content, { params: { path }, data: { fingerprint: node.fingerprint, items } });
+    expect(response.ok()).toBeTruthy();
+  };
+  const list = '/ExplanatoryNote[1]/ProjectDecisionDocuments[1]';
+  await put('/ExplanatoryNote[1]', [{ name: 'ProjectDecisionDocuments' }]);
+  await put(list, [{ name: 'Document' }]);
+  await put(`${list}/Document[1]`, [
+    { name: 'DocName', value: 'Задание на проектирование' },
+    { name: 'DocNumber', value: 'ЗП-15' },
+    { name: 'DocDate', value: '2026-03-10' },
+  ]);
+
+  await page.goto(`/projects/${project.id}?section=${encodeURIComponent(list)}`);
+  const entry = page.locator('[data-group="Document"] .entry__open').first();
+  await expect(entry.locator('.entry__label')).toHaveText('Задание на проектирование № ЗП-15 от 10.03.2026');
+  await expect(entry.locator('.entry__title')).toHaveText('Документ №1');
+
+  await entry.click();
+  await expect(page.getByRole('heading', { name: 'Задание на проектирование № ЗП-15 от 10.03.2026' })).toBeVisible();
+  await expect(page.locator('.crumbs [aria-current="page"]')).toHaveText('Задание на проектирование № ЗП-15 от 10.03.2026');
+  // Сам перечень подписан своим названием, а не именем вложенного документа.
+  await expect(page.locator('.crumbs .crumb').nth(1)).toHaveText(/^Перечень документов/);
+  await expect(page.locator('app-section-editor tui-loader').first()).not.toHaveAttribute('aria-busy', 'true');
+  await expect(page.locator('.node__label', { hasText: 'Задание на проектирование' })).toBeVisible();
+  if (process.env['E2E_SHOTS']) await page.screenshot({ path: `${process.env['E2E_SHOTS']}/documents.png` });
+});

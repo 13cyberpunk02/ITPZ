@@ -8,11 +8,11 @@
   } @else if (loaded(); as data) {
     @if (crumbs().length > 1) {
     <nav class="crumbs" aria-label="Положение в записке">
-      @for (crumb of crumbs(); track crumb.path; let last = $last) {
+      @for (crumb of trail(); track crumb.path; let last = $last) {
         @if (last) {
-          <span aria-current="page">{{ crumb.label }}</span>
+          <span class="crumb-text" aria-current="page" [attr.title]="crumb.title ? crumb.label : null">{{ crumb.title || crumb.label }}</span>
         } @else {
-          <button type="button" class="crumb" (click)="navigate(crumb.path)">{{ crumb.label }}</button>
+          <button type="button" class="crumb crumb-text" [attr.title]="crumb.title ? crumb.label : null" (click)="navigate(crumb.path)">{{ crumb.title || crumb.label }}</button>
           <tui-icon icon="@tui.chevron-right" class="crumb-sep" />
         }
       }
@@ -21,7 +21,10 @@
 
     <header tuiHeader class="head">
       <hgroup tuiTitle>
-        <h2>{{ title() }}</h2>
+        @if (title().kind; as kind) {
+          <p class="head__kind">{{ kind }}</p>
+        }
+        <h2>{{ title().main }}</h2>
         @if (data.schema.annotation && data.schema.annotation !== data.schema.label) {
           <p tuiSubtitle>{{ data.schema.annotation }}</p>
         }
@@ -129,8 +132,8 @@
                       <button type="button" class="entry__open" [disabled]="!entry.keep" (click)="navigate(entry.keep)">
                         <tui-icon icon="@tui.file-text" class="entry__icon" />
                         <span class="entry__text">
-                          <span class="entry__label">{{ caption.label }}</span>
-                          <span class="entry__title">{{ caption.title || 'Не заполнен' }}</span>
+                          <span class="entry__label">{{ caption.title || caption.label }}</span>
+                          <span class="entry__title">{{ caption.title ? caption.label : 'Не заполнен' }}</span>
                         </span>
                         @if (entry.problemCount > 0) {
                           <span tuiBadge appearance="negative" size="s">{{ entry.problemCount }}</span>
@@ -139,7 +142,7 @@
                       </button>
                       @if (canEdit() && canRemove(element)) {
                         <button tuiIconButton type="button" appearance="flat" size="s" iconStart="@tui.trash-2" (click)="remove(element, entry)">
-                          Удалить {{ caption.label }}
+                          Удалить {{ caption.title || caption.label }}
                         </button>
                       }
                     </li>

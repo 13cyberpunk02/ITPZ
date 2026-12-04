@@ -252,7 +252,7 @@ export function sectionCaption(element: ChildElement | null, item: { name: strin
 }
 
 /** Подпись раздела по его значению: дата из записки (ГГГГ-ММ-ДД) показывается привычно - ДД.ММ.ГГГГ. */
-function readableTitle(title: string | null): string | null {
+export function readableTitle(title: string | null): string | null {
   const date = title ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(title.trim()) : null;
   return date ? `${date[3]}.${date[2]}.${date[1]}` : title;
 }

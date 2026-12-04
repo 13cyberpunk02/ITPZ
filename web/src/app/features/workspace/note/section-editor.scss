@@ -46,6 +46,20 @@
 
 .head {
   margin-bottom: 1.25rem;
+
+  &__kind {
+    margin: 0;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+}
+
+.crumb-text {
+  display: inline-block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .notice {

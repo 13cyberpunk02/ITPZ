@@ -22,9 +22,9 @@
       }
       <button type="button" class="node__open" (click)="select(node)" [attr.aria-current]="node.path === active() ? 'location' : null">
         <span class="node__text">
-          <span class="node__label">{{ node.label }}</span>
+          <span class="node__label" [attr.title]="node.title">{{ node.title || node.label }}</span>
           @if (node.title) {
-            <span class="node__title">{{ node.title }}</span>
+            <span class="node__title">{{ node.label }}</span>
           }
         </span>
         @if (problems > 0) {

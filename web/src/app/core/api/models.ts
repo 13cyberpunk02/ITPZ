@@ -104,6 +104,8 @@ export interface ContentNode {
   readonly items: readonly ContentItem[];
   readonly problems: readonly SectionProblem[];
   readonly canEdit: boolean;
+  /** Названия разделов по пути от корня (без корня) до этого раздела. */
+  readonly trail: readonly (string | null)[];
 }
 
 export interface ContentItemInput {

@@ -67,7 +67,11 @@ ul {
   }
 
   &__label {
+    display: -webkit-box;
+    overflow: hidden;
     font-weight: 500;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   &_current &__label {

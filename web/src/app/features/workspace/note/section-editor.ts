@@ -23,6 +23,7 @@ import {
   ROOT_LABEL,
   sameState,
   sectionCaption,
+  readableTitle,
   SectionEntry,
   SectionState,
   toChanges,
@@ -38,6 +39,8 @@ interface Loaded {
 interface Crumb {
   readonly path: string;
   readonly label: string;
+  /** Наименование раздела по его содержимому: «Градостроительный план № РФ-02». */
+  readonly title?: string | null;
 }
 
 /** Форма одного раздела записки. Изменения полей сохраняются кнопкой (или Ctrl+S), изменения состава - сразу. */
@@ -79,10 +82,19 @@ export class SectionEditor {
     return !!state && !!initial && !sameState(state, initial);
   });
 
+  /** «Крошки» с наименованиями из текущего раздела: после сохранения подписи обновляются сразу. */
+  protected readonly trail = computed<readonly Crumb[]>(() => {
+    const names = this.loaded()?.node.trail ?? [];
+    return this.crumbs().map((crumb, i) => (i === 0 ? crumb : { ...crumb, title: readableTitle(names[i - 1] ?? null) }));
+  });
+
+  /** Заголовок: наименование раздела, а над ним - чем раздел является («Документ №2»). */
   protected readonly title = computed(() => {
     const loaded = this.loaded();
-    if (!loaded) return '';
-    return this.crumbs().at(-1)?.label ?? loaded.schema.label;
+    if (!loaded) return { main: '', kind: null };
+    const last = this.trail().at(-1);
+    const label = last?.label ?? loaded.schema.label;
+    return last?.title ? { main: last.title, kind: label } : { main: label, kind: null };
   });
 
   /** Ошибки проверки: по полям и общие для раздела. */

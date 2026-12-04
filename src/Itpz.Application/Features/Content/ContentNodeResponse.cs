@@ -11,6 +11,7 @@ namespace Itpz.Application.Features.Content;
 /// <param name="Text">Текстовое значение раздела (для разделов вида «значение + атрибуты»).</param>
 /// <param name="Items">Дочерние элементы в порядке документа.</param>
 /// <param name="Problems">Ошибки последней проверки, которые исправляются в этом разделе.</param>
+/// <param name="Trail">Названия разделов по пути от корня (корень не входит) до этого раздела: для заголовка и навигации.</param>
 public sealed record ContentNodeResponse(
     string Path,
     string Name,
@@ -19,7 +20,8 @@ public sealed record ContentNodeResponse(
     string? Text,
     IReadOnlyList<ContentItemResponse> Items,
     IReadOnlyList<SectionProblem> Problems,
-    bool CanEdit)
+    bool CanEdit,
+    IReadOnlyList<string?> Trail)
 {
     /// <param name="problems">Ошибки этого раздела и всех вложенных (Section, Path, Message).</param>
     public static ContentNodeResponse From(XElement element, ElementDef? definition, bool canEdit, IReadOnlyList<(string Section, string Path, string Message)> problems)
@@ -37,7 +39,8 @@ public sealed record ContentNodeResponse(
             complex?.Text is not null || (!element.HasElements && !string.IsNullOrEmpty(element.Value)) ? element.Value : null,
             [.. element.Elements().Select(child => ContentItemResponse.From(child, complex?.FindChild(child.Name.LocalName), problems))],
             [.. problems.Where(problem => problem.Section == path).Select(problem => new SectionProblem(problem.Path, problem.Message))],
-            canEdit);
+            canEdit,
+            [.. element.AncestorsAndSelf().Reverse().Skip(1).Select(NoteXml.Title)]);
     }
 }
 
