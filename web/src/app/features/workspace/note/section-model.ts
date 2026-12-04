@@ -248,7 +248,13 @@ export function indexOf(path: string): number {
 export function sectionCaption(element: ChildElement | null, item: { name: string; path: string; title: string | null }): { label: string; title: string | null } {
   const base = element?.label ?? item.name;
   const repeated = element ? element.maxOccurs !== 1 : true;
-  return { label: repeated ? `${base} №${indexOf(item.path)}` : base, title: item.title };
+  return { label: repeated ? `${base} №${indexOf(item.path)}` : base, title: readableTitle(item.title) };
+}
+
+/** Подпись раздела по его значению: дата из записки (ГГГГ-ММ-ДД) показывается привычно - ДД.ММ.ГГГГ. */
+function readableTitle(title: string | null): string | null {
+  const date = title ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(title.trim()) : null;
+  return date ? `${date[3]}.${date[2]}.${date[1]}` : title;
 }
 
 export const ROOT_LABEL = 'Общие сведения';

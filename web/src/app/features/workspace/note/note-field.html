@@ -43,7 +43,7 @@
         }
         @case ('date') {
           <tui-textfield>
-            <input tuiInputDate [id]="id(i)" [ngModel]="day(value)" (ngModelChange)="setDay(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" />
+            <input tuiInputDate [id]="id(i)" [ngModel]="days()[i]" (ngModelChange)="setDay(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" />
             <tui-calendar *tuiDropdown />
           </tui-textfield>
         }

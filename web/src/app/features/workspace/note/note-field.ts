@@ -109,6 +109,8 @@ export class NoteField {
   }
 
   protected set(index: number, value: string | null): void {
+    // Повторное то же значение (элементы ввода сообщают его и при записи извне) - не изменение.
+    if ((this.values()[index] ?? '') === (value ?? '')) return;
     this.values.update((values) => values.map((current, i) => (i === index ? (value ?? '') : current)));
     this.server.update((errors) => errors.map((error, i) => (i === index ? null : error)));
   }
@@ -117,9 +119,14 @@ export class NoteField {
     this.set(index, fromDay(day));
   }
 
-  protected day(value: string): TuiDay | null {
-    return toDay(value);
-  }
+  /**
+   * Даты для полей ввода. Объект даты должен быть один и тот же, пока не изменилось значение:
+   * новый объект при каждой проверке шаблона ngModel принимает за новое значение и записывает его в поле,
+   * поле обновляется, и проверка повторяется бесконечно - вкладка зависает.
+   */
+  protected readonly days = computed(() => this.values().map(toDay), {
+    equal: (a, b) => a.length === b.length && a.every((day, i) => day === b[i] || (!!day && !!b[i] && day.daySame(b[i]!))),
+  });
 
   protected blur(index: number): void {
     this.touched.update((touched) => {
