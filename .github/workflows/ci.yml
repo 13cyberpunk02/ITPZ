@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    name: Сборка и тесты
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Сборка
+        run: dotnet build Itpz.slnx -c Release
+
+      # Интеграционные тесты поднимают PostgreSQL через Testcontainers (Docker есть на ubuntu-latest).
+      - name: Тесты
+        run: dotnet test --project tests/Itpz.Tests -c Release --no-build
+
+  docker:
+    name: Образ API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка образа
+        run: docker build -t itpz-api .
