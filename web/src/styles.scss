@@ -1,0 +1,39 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--tui-background-base-alt);
+  color: var(--tui-text-primary);
+  font: var(--tui-typography-body-m);
+}
+
+/* Видимый фокус для работы с клавиатуры. */
+:focus-visible {
+  outline: 2px solid var(--tui-background-accent-1);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.page {
+  box-sizing: border-box;
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.5rem 2rem 3rem;
+}
+
+@media (max-width: 40rem) {
+  .page {
+    padding: 1rem;
+  }
+}

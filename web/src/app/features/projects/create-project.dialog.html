@@ -1,0 +1,72 @@
+<form class="form" [formGroup]="form" (ngSubmit)="submit()">
+  <tui-textfield>
+    <label tuiLabel for="name">Наименование объекта</label>
+    <input id="name" tuiInput formControlName="name" autocomplete="off" />
+  </tui-textfield>
+  <tui-error formControlName="name" />
+
+  <div class="pair">
+    <div>
+      <tui-textfield>
+        <label tuiLabel for="code">Шифр</label>
+        <input id="code" tuiInput formControlName="code" autocomplete="off" placeholder="Например, 2026-17-ПЗ" />
+      </tui-textfield>
+      <tui-error formControlName="code" />
+    </div>
+
+    <div>
+      <tui-textfield tuiChevron [tuiTextfieldCleaner]="false" [stringify]="stringify" [identityMatcher]="matcher">
+        <label tuiLabel for="type">Вид объекта</label>
+        <input id="type" tuiSelect formControlName="type" />
+        <tui-data-list-wrapper *tuiDropdown [items]="typeOptions" />
+      </tui-textfield>
+    </div>
+  </div>
+
+  <fieldset class="source">
+    <legend>Содержимое записки</legend>
+    <tui-segmented size="s" [activeItemIndex]="source()" (activeItemIndexChange)="source.set($event)">
+      <button type="button">Пустая записка</button>
+      <button type="button">Из шаблона</button>
+    </tui-segmented>
+
+    @if (source() === 0) {
+      <tui-textfield tuiChevron [tuiTextfieldCleaner]="false" [stringify]="stringify" [identityMatcher]="matcher">
+        <label tuiLabel for="format">Версия формата</label>
+        <input id="format" tuiSelect formControlName="format" />
+        <tui-data-list-wrapper *tuiDropdown [items]="formatOptions()" />
+      </tui-textfield>
+      <tui-error formControlName="format" />
+    } @else {
+      <tui-textfield tuiChevron [tuiTextfieldCleaner]="false" [stringify]="stringify" [identityMatcher]="matcher">
+        <label tuiLabel for="template">Шаблон</label>
+        <input id="template" tuiSelect formControlName="template" />
+        <tui-data-list-wrapper *tuiDropdown [items]="templateOptions()" emptyContent="Шаблонов пока нет" />
+      </tui-textfield>
+      <tui-error formControlName="template" />
+    }
+  </fieldset>
+
+  <tui-textfield>
+    <label tuiLabel for="comment">Комментарий</label>
+    <textarea id="comment" tuiTextarea formControlName="comment" [min]="2" [max]="5"></textarea>
+  </tui-textfield>
+  <tui-error formControlName="comment" />
+
+  <label class="switch">
+    <input tuiSwitch type="checkbox" formControlName="isPublic" />
+    <span>
+      Открыть коллегам
+      <small>Другие пользователи смогут просматривать проект</small>
+    </span>
+  </label>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <div class="actions">
+    <button tuiButton type="button" appearance="secondary" (click)="context.completeWith(undefined)">Отмена</button>
+    <button tuiButton type="submit" [loading]="busy()">Создать</button>
+  </div>
+</form>

@@ -1,0 +1,67 @@
+<a class="skip" href="#main">Перейти к содержимому</a>
+
+<header tuiNavigationHeader>
+  <a tuiNavigationLogo routerLink="/" class="logo">
+    <span class="logo__mark" aria-hidden="true">ИТ</span>
+    <span class="logo__name">Пояснительная записка</span>
+  </a>
+
+  <span class="spacer"></span>
+
+  @if (user(); as current) {
+    <button
+      tuiButton
+      type="button"
+      appearance="icon"
+      size="s"
+      tuiChevron
+      class="user"
+      [tuiDropdown]="menu"
+      [(tuiDropdownOpen)]="menuOpen"
+      [attr.aria-label]="'Меню пользователя ' + current.fullName"
+    >
+      <span tuiAvatar size="xs" appearance="accent" [round]="true">{{ initials() }}</span>
+      <span class="user__name">{{ current.lastName }} {{ current.firstName }}</span>
+    </button>
+
+    <ng-template #menu>
+      <tui-data-list role="menu" aria-label="Меню пользователя">
+        <div class="menu-head">
+          <span tuiTitle>
+            {{ current.fullName }}
+            <span tuiSubtitle>{{ current.login }} · {{ isAdmin() ? 'администратор' : 'пользователь' }}</span>
+          </span>
+        </div>
+        <button tuiOption type="button" role="menuitem" iconStart="@tui.key-round" (click)="changePassword()">Сменить пароль</button>
+        <button tuiOption type="button" role="menuitem" [iconStart]="dark() ? '@tui.sun' : '@tui.moon'" (click)="toggleTheme()">
+          {{ dark() ? 'Светлая тема' : 'Тёмная тема' }}
+        </button>
+        <button tuiOption type="button" role="menuitem" iconStart="@tui.log-out" (click)="logout()">Выйти</button>
+      </tui-data-list>
+    </ng-template>
+  }
+</header>
+
+<div class="body">
+  <aside [tuiNavigationAside]="expanded()" aria-label="Разделы">
+    <a tuiAsideItem iconStart="@tui.folder-open" routerLink="/projects">Проекты</a>
+    <a tuiAsideItem iconStart="@tui.layout-template" routerLink="/templates">Шаблоны</a>
+    <a tuiAsideItem iconStart="@tui.trash-2" routerLink="/trash">Корзина</a>
+
+    <footer>
+      <button
+        tuiAsideItem
+        type="button"
+        [iconStart]="expanded() ? '@tui.panel-left-close' : '@tui.panel-left-open'"
+        [attr.aria-expanded]="expanded()"
+        (click)="toggleAside()"
+      >
+        {{ expanded() ? 'Свернуть меню' : 'Развернуть меню' }}
+      </button>
+    </footer>
+  </aside>
+
+  <main tuiNavigationMain id="main" tabindex="-1">
+    <router-outlet />
+  </main>
+</div>

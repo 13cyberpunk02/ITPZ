@@ -1,0 +1,146 @@
+<div class="page">
+  <header tuiHeader class="head">
+    <hgroup tuiTitle>
+      <h1>{{ title() }}</h1>
+      <p tuiSubtitle>
+        @switch (view()) {
+          @case ('templates') { Готовые заготовки записки: новый проект из шаблона получает его содержимое }
+          @case ('trash') { Проекты из корзины можно восстановить. Удалить навсегда может администратор }
+          @default { Ваши проекты и проекты, открытые коллегами }
+        }
+      </p>
+    </hgroup>
+    @if (view() === 'projects') {
+      <button tuiButton type="button" size="m" iconStart="@tui.plus" (click)="create()">Новый проект</button>
+    }
+  </header>
+
+  <div class="toolbar" role="search">
+    <tui-textfield class="search" iconStart="@tui.search" [tuiTextfieldCleaner]="true">
+      <input tuiInput aria-label="Поиск по наименованию или шифру" placeholder="Поиск по наименованию или шифру" [(ngModel)]="search" autocomplete="off" />
+    </tui-textfield>
+
+    @if (view() === 'projects') {
+      <tui-segmented size="m" [activeItemIndex]="scopeIndex()" (activeItemIndexChange)="setScope($event)" aria-label="Чьи проекты">
+        @for (scope of scopes; track scope.value) {
+          <button type="button">{{ scope.label }}</button>
+        }
+      </tui-segmented>
+      <tui-segmented size="m" [activeItemIndex]="statusIndex()" (activeItemIndexChange)="setStatus($event)" aria-label="Статус">
+        @for (status of statuses; track status.label) {
+          <button type="button">{{ status.label }}</button>
+        }
+      </tui-segmented>
+    }
+  </div>
+
+  <tui-loader [overlay]="true" [loading]="list.isLoading()" class="content">
+    @if (list.error(); as error) {
+      <tui-block-status [card]="true">
+        <tui-icon tuiSlot="top" icon="@tui.cloud-off" class="status-icon" />
+        <h2>Не удалось загрузить список</h2>
+        Проверьте подключение и попробуйте ещё раз.
+        <button tuiButton type="button" appearance="secondary" size="m" (click)="list.reload()">Повторить</button>
+      </tui-block-status>
+    } @else if (list.value(); as data) {
+      @if (data.items.length === 0) {
+        @let state = empty();
+        <tui-block-status [card]="true">
+          <tui-icon tuiSlot="top" [icon]="state.icon" class="status-icon" />
+          <h2>{{ state.title }}</h2>
+          {{ state.text }}
+          @switch (state.action) {
+            @case ('reset') {
+              <button tuiButton type="button" appearance="secondary" size="m" (click)="resetFilters()">Сбросить фильтры</button>
+            }
+            @case ('create') {
+              <button tuiButton type="button" size="m" iconStart="@tui.plus" (click)="create()">Новый проект</button>
+            }
+          }
+        </tui-block-status>
+      } @else {
+        <p class="summary">{{ data.total | plural: 'проект' : 'проекта' : 'проектов' }}</p>
+
+        <ul class="list">
+          @for (project of data.items; track project.id) {
+            <li class="row" [class.row_busy]="busyId() === project.id">
+              <div class="row__main">
+                @if (view() === 'trash') {
+                  <span class="row__name">{{ project.name }}</span>
+                } @else {
+                  <a class="row__name" [routerLink]="['/projects', project.id]">{{ project.name }}</a>
+                }
+                <span class="row__meta">
+                  @if (project.code) {
+                    <span class="code">{{ project.code }}</span>
+                  }
+                  <span>{{ types[project.type] }}</span>
+                  <span>формат {{ project.format.version }}</span>
+                  <span>{{ project.owner.name }}</span>
+                </span>
+              </div>
+
+              <div class="row__state">
+                @switch (project.status) {
+                  @case ('Done') { <span tuiChip size="xs" appearance="positive">Завершён</span> }
+                  @case ('Template') { <span tuiChip size="xs" appearance="info">Шаблон</span> }
+                }
+                @if (project.isPublic && project.status !== 'Template') {
+                  <tui-icon icon="@tui.users" class="muted" aria-label="Открыт коллегам" title="Открыт коллегам" />
+                }
+                @if (!project.validatedAt) {
+                  <span class="check check_none">Не проверялся</span>
+                } @else if (project.errorCount > 0) {
+                  <span tuiBadge appearance="negative" size="m" [title]="'Проверен ' + (project.validatedAt | fullDate)">
+                    {{ project.errorCount | plural: 'ошибка' : 'ошибки' : 'ошибок' }}
+                  </span>
+                } @else {
+                  <span tuiBadge appearance="positive" size="m" [title]="'Проверен ' + (project.validatedAt | fullDate)">Без ошибок</span>
+                }
+              </div>
+
+              <time class="row__time" [attr.datetime]="project.updatedAt" [title]="project.updatedAt | fullDate">
+                {{ (view() === 'trash' ? project.deletedAt : project.updatedAt) | ago }}
+              </time>
+
+              <div class="row__actions">
+                @if (view() === 'templates') {
+                  <button tuiButton type="button" appearance="secondary" size="s" (click)="create(project.id)">Создать по шаблону</button>
+                }
+                @if (view() === 'trash') {
+                  @if (project.canManage) {
+                    <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.undo-2" (click)="restore(project)">Восстановить</button>
+                    <button tuiIconButton type="button" appearance="flat-destructive" size="s" iconStart="@tui.trash-2" (click)="purge(project)">Удалить навсегда</button>
+                  }
+                } @else if (project.canManage) {
+                  <button
+                    tuiIconButton
+                    type="button"
+                    appearance="flat"
+                    size="s"
+                    iconStart="@tui.ellipsis-vertical"
+                    [tuiDropdown]="menu"
+                    [tuiDropdownOpen]="menuFor() === project.id"
+                    (tuiDropdownOpenChange)="menuFor.set($event ? project.id : null)"
+                  >
+                    Действия с проектом «{{ project.name }}»
+                  </button>
+                  <ng-template #menu>
+                    <tui-data-list role="menu">
+                      <a tuiOption role="menuitem" iconStart="@tui.arrow-right" [routerLink]="['/projects', project.id]">Открыть</a>
+                      <button tuiOption type="button" role="menuitem" iconStart="@tui.trash-2" (click)="trash(project)">В корзину</button>
+                    </tui-data-list>
+                  </ng-template>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+
+        @if (pages() > 1) {
+          <tui-pagination class="pager" [length]="pages()" [index]="page()" (indexChange)="page.set($event)" />
+        }
+      }
+    }
+  </tui-loader>
+</div>

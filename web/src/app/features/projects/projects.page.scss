@@ -1,0 +1,157 @@
+.head {
+  align-items: flex-start;
+  margin-bottom: 1.5rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.search {
+  flex: 1 1 18rem;
+}
+
+.content {
+  display: block;
+  min-height: 12rem;
+}
+
+.status-icon {
+  width: 3rem;
+  height: 3rem;
+  color: var(--tui-text-tertiary);
+}
+
+.summary {
+  margin: 0 0 0.5rem;
+  color: var(--tui-text-secondary);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-base);
+  box-shadow: var(--tui-shadow-small);
+  overflow: hidden;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 8rem auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.875rem 1rem 0.875rem 1.25rem;
+  transition: background var(--tui-duration);
+
+  & + & {
+    border-top: 1px solid var(--tui-border-normal);
+  }
+
+  &:hover {
+    background: var(--tui-background-neutral-1);
+  }
+
+  &_busy {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  &__main {
+    display: grid;
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  &__name {
+    overflow: hidden;
+    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    /* Вся строка кликабельна, а ссылка остаётся одна - для клавиатуры и экранных дикторов. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+    }
+
+    &:hover {
+      color: var(--tui-text-action);
+    }
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  &__state {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__time {
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+    text-align: right;
+  }
+
+  &__actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    min-width: 2rem;
+  }
+}
+
+.code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--tui-text-primary);
+}
+
+.check_none {
+  color: var(--tui-text-tertiary);
+  font: var(--tui-typography-body-s);
+}
+
+.muted {
+  color: var(--tui-text-tertiary);
+}
+
+.pager {
+  margin-top: 1rem;
+  justify-content: center;
+}
+
+@media (max-width: 48rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    &__state {
+      grid-column: 1;
+    }
+
+    &__time {
+      display: none;
+    }
+
+    &__actions {
+      grid-row: 1 / 3;
+      grid-column: 2;
+    }
+  }
+}

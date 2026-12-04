@@ -23,6 +23,24 @@ jobs:
       - name: Тесты
         run: dotnet test --project tests/Itpz.Tests -c Release --no-build
 
+  web:
+    name: Сборка фронтенда
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+      - run: npx ng build
+
   docker:
     name: Образ API
     runs-on: ubuntu-latest
