@@ -57,8 +57,24 @@ jobs:
             echo "AUTH_LOGIN_ATTEMPTS_PER_MINUTE=1000"
           } >> .env
 
+      # Готовые образы (PostgreSQL, SeaweedFS) - с повторами: Docker Hub временами отвечает с ошибкой.
+      - name: Загрузка образов
+        run: |
+          for attempt in 1 2 3; do
+            docker compose pull --ignore-buildable --quiet && exit 0
+            echo "::warning::Не удалось загрузить образы (попытка $attempt), повтор через 15 с"
+            sleep 15
+          done
+          exit 1
+
       - name: Сборка образов и запуск системы
-        run: docker compose up -d --build --wait --wait-timeout 300
+        run: |
+          set -o pipefail
+          docker compose up -d --build --wait --wait-timeout 300 2>&1 | tee compose-up.log || {
+            # Причина сбоя - в аннотации, чтобы была видна прямо на странице запуска.
+            tail -n 20 compose-up.log | tr -d '\r' | sed 's/^/::error title=docker compose up::/'
+            exit 1
+          }
 
       - name: Ожидание API
         run: |
