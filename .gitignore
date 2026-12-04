@@ -7,3 +7,6 @@ logs/
 TestResults/
 .env
 appsettings.*.local.json
+
+# Резервные копии
+backups/

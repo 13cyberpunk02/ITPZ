@@ -15,4 +15,7 @@
     <!-- Встроенные версии схемы: добавляются в базу при первом запуске. -->
     <EmbeddedResource Include="Schemas\*.xsd;Schemas\*.xsl" LogicalName="Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Itpz.Tests" />
+  </ItemGroup>
 </Project>

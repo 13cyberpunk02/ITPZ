@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Itpz.Application.Common.Abstractions;
 using Itpz.Domain.Entities;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -9,11 +10,13 @@ using Itpz.Infrastructure.Persistence;
 namespace Itpz.Infrastructure.Background;
 
 /// <summary>
-/// Периодическая очистка: просроченные и отозванные токены обновления.
-/// Сюда же добавятся корзина проектов и непривязанные объекты в хранилище.
+/// Периодическая очистка: просроченные и отозванные токены обновления, брошенные загрузки файлов
+/// и записи журнала действий старше Journal:RetentionDays дней (0 - журнал не очищается).
 /// </summary>
-internal sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider time, ILogger<CleanupService> logger) : BackgroundService
+internal sealed class CleanupService(IServiceScopeFactory scopes, IConfiguration configuration, TimeProvider time, ILogger<CleanupService> logger) : BackgroundService
 {
+    public const int DefaultJournalRetentionDays = 365;
+
     private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
 
     /// <summary>Отозванные токены держим сутки: по ним видно повторное использование.</summary>
@@ -57,6 +60,19 @@ internal sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider t
         }
 
         await RemoveAbandonedUploadsAsync(db, scope.ServiceProvider.GetRequiredService<IFileStorage>(), now - AbandonedUpload, cancellationToken);
+
+        var retentionDays = configuration.GetValue("Journal:RetentionDays", DefaultJournalRetentionDays);
+
+        if (retentionDays > 0)
+        {
+            var before = now.AddDays(-retentionDays);
+            var expired = await db.AuditEvents.Where(auditEvent => auditEvent.OccurredAt < before).ExecuteDeleteAsync(cancellationToken);
+
+            if (expired > 0)
+            {
+                logger.LogInformation("Удалено записей журнала старше {Days} дн.: {Count}", retentionDays, expired);
+            }
+        }
     }
 
     private async Task RemoveAbandonedUploadsAsync(AppDbContext db, IFileStorage storage, DateTimeOffset startedBefore, CancellationToken cancellationToken)

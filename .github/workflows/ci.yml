@@ -58,7 +58,7 @@ jobs:
           } >> .env
 
       - name: Сборка образов и запуск системы
-        run: docker compose up -d --build --wait
+        run: docker compose up -d --build --wait --wait-timeout 300
 
       - name: Ожидание API
         run: |
@@ -97,4 +97,10 @@ jobs:
 
       - name: Логи системы
         if: failure()
-        run: docker compose logs --no-color
+        run: |
+          docker compose ps -a
+          docker compose logs --no-color
+          # Последние строки - в аннотации запуска, чтобы причина была видна прямо на странице CI.
+          for service in api web seaweedfs postgres; do
+            docker compose logs --no-color --tail 15 "$service" 2>&1 | tr -d '\r' | sed "s/^/::warning title=$service::/"
+          done

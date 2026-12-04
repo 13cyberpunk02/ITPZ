@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.HttpOverrides;
 using System.Threading.RateLimiting;
 using Scalar.AspNetCore;
 using Serilog;
@@ -39,6 +40,23 @@ try
         return Task.CompletedTask;
     }));
 
+    // Настоящий адрес клиента за прокси (nginx интерфейса, при HTTPS - ещё и Caddy): без этого все входы
+    // шли бы с адреса прокси, и лимит попыток был бы общим на всех. Заголовкам X-Forwarded-* верим только
+    // от прокси из доверенных сетей (Proxy:TrustedNetworks; по умолчанию - сети Docker и локальный адрес).
+    var trustedNetworks = builder.Configuration.GetSection("Proxy:TrustedNetworks").Get<string[]>() ?? ["127.0.0.0/8", "::1/128", "172.16.0.0/12"];
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 2;
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+
+        foreach (var network in trustedNetworks)
+        {
+            options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+        }
+    });
+
     // Ограничение попыток входа с одного адреса (Auth:LoginAttemptsPerMinute, по умолчанию 10).
     var loginAttempts = builder.Configuration.GetValue("Auth:LoginAttemptsPerMinute", 10);
     builder.Services.AddRateLimiter(limiter =>
@@ -51,6 +69,7 @@ try
 
     var app = builder.Build();
 
+    app.UseForwardedHeaders();
     app.UseSerilogRequestLogging();
     app.UseExceptionHandler();
     app.UseStatusCodePages();

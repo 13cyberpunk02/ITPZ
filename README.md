@@ -112,11 +112,46 @@ cp .env.example .env        # задать AUTH_SIGNING_KEY и ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-Интерфейс - http://localhost:8090, API - http://localhost:5080, документация - http://localhost:5080/scalar.
+Интерфейс - http://localhost:8090, API - http://localhost:5080 (только с самого сервера), документация - http://localhost:5080/scalar.
 Если система открывается по http не с localhost - `AUTH_SECURE_COOKIES=false`, иначе браузер не сохранит cookie входа.
 
 Локально без Docker для API: `dotnet run --project src/Itpz.Api` (нужен PostgreSQL из `appsettings.json`).
 Интерфейс в режиме разработки: `cd web && npm ci && npm start` - http://localhost:4200, запросы `/api` уходят на http://localhost:5080.
+
+## Установка на сервер
+
+Нужен Linux-сервер с Docker (Compose v2), 2 ядра, 4 ГБ памяти; место - под файлы проектов и резервные копии.
+
+1. Скопировать проект и подготовить настройки:
+   ```bash
+   git clone https://github.com/13cyberpunk02/ITPZ.git itpz && cd itpz
+   cp .env.example .env
+   ```
+   В `.env` обязательно: `AUTH_SIGNING_KEY` (`openssl rand -base64 48`), `ADMIN_PASSWORD`, `POSTGRES_PASSWORD`,
+   `STORAGE_SECRET_KEY` (то же значение - в `deploy/seaweedfs/s3.json`).
+2. Выбрать, как пользователи открывают систему:
+   - **HTTPS (рекомендуется):** `ITPZ_DOMAIN` - имя или IP сервера, `ITPZ_TLS` - e-mail для сертификата Let's Encrypt
+     (сервер виден из интернета по портам 80 и 443) или `internal` - собственный сертификат для внутренней сети
+     (браузер один раз попросит подтвердить). `AUTH_SECURE_COOKIES=true`. Запуск: `docker compose --profile https up -d --build`.
+   - **Только http во внутренней сети:** `AUTH_SECURE_COOKIES=false`, адрес - `http://сервер:WEB_PORT`.
+     Запуск: `docker compose up -d --build`.
+3. Войти администратором, добавить участников и при необходимости новые версии формата записки.
+
+**Обновление:** `git pull && docker compose up -d --build` (с HTTPS - с `--profile https`). Миграции базы применяются сами.
+
+**Резервные копии** делает сервис `backup`: ежедневно в `BACKUP_TIME` (часовой пояс `TZ`) - дамп базы и архив
+файлов в папку `BACKUP_DIR`, хранятся `BACKUP_KEEP_DAYS` дней. Копию сразу: `docker compose run --rm backup now`.
+Папку с копиями стоит регулярно уносить с сервера (другой диск, сетевое хранилище).
+Восстановление (система останавливается, данные заменяются копией):
+```bash
+sh deploy/backup/restore.sh backups/2026-12-04_0230
+```
+
+**Журнал действий** хранится `JOURNAL_RETENTION_DAYS` дней (по умолчанию год, 0 - без очистки).
+
+**Адреса клиентов.** Попытки входа ограничены по адресу клиента (`AUTH_LOGIN_ATTEMPTS_PER_MINUTE`). Настоящий адрес
+API берёт из заголовка X-Forwarded-For только от прокси внутренней сети Docker (`Proxy__TrustedNetworks`),
+поэтому порт API наружу не открывается (`API_BIND=127.0.0.1`).
 
 ## Интерфейс
 

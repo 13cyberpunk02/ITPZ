@@ -1,0 +1,9 @@
+# HTTPS перед интерфейсом. Включается профилем: docker compose --profile https up -d
+#   ITPZ_DOMAIN - имя сервера (pz.company.ru или IP);
+#   ITPZ_TLS    - e-mail для сертификата Let's Encrypt (сервер доступен из интернета по 80/443)
+#                 или internal - собственный сертификат Caddy для внутренней сети.
+{$ITPZ_DOMAIN} {
+    tls {$ITPZ_TLS}
+    encode gzip
+    reverse_proxy web:8080
+}
