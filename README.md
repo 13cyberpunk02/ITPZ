@@ -1,6 +1,6 @@
 # ИТПЗ - Пояснительная записка
 
-[![CI](https://github.com/13cyberpunk02/Itpz/actions/workflows/ci.yml/badge.svg)](https://github.com/13cyberpunk02/Itpz/actions/workflows/ci.yml)
+[![CI](https://github.com/13cyberpunk02/ITPZ/actions/workflows/ci.yml/badge.svg)](https://github.com/13cyberpunk02/ITPZ/actions/workflows/ci.yml)
 
 ![.NET](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-15%20%C2%B7%20union-239120?logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Minimal%20API-512BD4?logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF%20Core-11-512BD4?logo=dotnet&logoColor=white)
 
