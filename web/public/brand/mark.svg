@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1932 1932">
+  <title>Институт Теплоэнергетики</title>
+  <circle cx="966" cy="966" r="930" fill="#fff" stroke="#fff483" stroke-width="72"/>
+  <circle cx="966" cy="966" r="964" fill="none" stroke="#1e1e1e" stroke-width="6"/>
+  <circle cx="966" cy="966" r="894" fill="none" stroke="#1e1e1e" stroke-width="6"/>
+  <path transform="translate(966 966) scale(1.1) translate(-979 -675)" fill="#fff483" stroke="#1e1e1e" stroke-width="9" stroke-linejoin="round" d="M873 82C1120 190 1500 420 1500 840C1500 1060 1390 1190 1262 1265C1230 1280 1205 1235 1235 1210C1330 1150 1372 1040 1370 950C1365 780 1200 500 938 385C960 480 880 560 810 598C640 680 560 820 575 920C590 1060 660 1200 750 1222C778 1230 780 1268 745 1268C600 1260 470 1060 458 830C450 600 560 480 660 410C780 330 850 200 873 82Z"/>
+</svg>

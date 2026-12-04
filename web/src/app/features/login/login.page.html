@@ -1,6 +1,6 @@
 <main class="login">
   <section class="brand">
-    <div class="brand__mark">ИТ</div>
+    <img class="brand__mark" src="brand/emblem.webp" alt="Эмблема ООО «Институт Теплоэнергетики»" width="320" height="320" />
     <h1 class="brand__title">Пояснительная записка</h1>
     <p class="brand__lead">Подготовка XML-записки по формату Минстроя: заполнение по разделам, проверка на лету, файлы с подписями и итоговый архив.</p>
     <ul class="brand__points">
@@ -13,6 +13,7 @@
 
   <section class="panel">
     <form tuiCardLarge class="card" [formGroup]="form" (ngSubmit)="submit()">
+      <img class="card__mark" src="brand/icon.svg" alt="" width="56" height="56" />
       <header tuiHeader>
         <hgroup tuiTitle>
           <h2>Вход</h2>

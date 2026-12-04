@@ -21,13 +21,13 @@
     linear-gradient(145deg, #2f4bb0, #1b2a66);
 
   &__mark {
-    display: grid;
-    place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
-    border-radius: 1rem;
-    background: rgb(255 255 255 / 16%);
-    font: var(--tui-typography-heading-h5);
+    width: clamp(7rem, 12vw, 10rem);
+    height: auto;
+    border-radius: 50%;
+    // Тёплое свечение пламени эмблемы на синем фоне.
+    box-shadow:
+      0 0 0 0.375rem rgb(255 244 131 / 18%),
+      0 1rem 3rem rgb(255 244 131 / 22%);
   }
 
   &__title {
@@ -83,9 +83,21 @@
   color: var(--tui-text-negative);
 }
 
+// На узком экране панели с эмблемой нет - знак показывается над формой.
+.card__mark {
+  display: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  justify-self: center;
+}
+
 @media (max-width: 56rem) {
   .login {
     grid-template-columns: 1fr;
+  }
+
+  .card__mark {
+    display: block;
   }
 
   .brand {

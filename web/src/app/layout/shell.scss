@@ -24,15 +24,9 @@
   color: inherit;
 
   &__mark {
-    display: grid;
-    place-items: center;
+    flex-shrink: 0;
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 0.5rem;
-    background: var(--tui-background-accent-1);
-    color: #fff;
-    font-weight: 700;
-    font-size: 0.75rem;
   }
 
   &__name {
