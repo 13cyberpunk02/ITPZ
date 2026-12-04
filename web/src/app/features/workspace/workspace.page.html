@@ -106,18 +106,13 @@
 
     <router-outlet />
   } @else if (notFound()) {
-    <div class="missing">
-      <tui-icon icon="@tui.folder-x" class="missing__icon" />
-      <h1>Проект не найден</h1>
-      <p>Возможно, он удалён или у вас нет к нему доступа.</p>
-      <a tuiButton routerLink="/projects" size="m">К списку проектов</a>
-    </div>
+    <app-lost-state heading="Проект не найден" text="Возможно, он удалён или у вас нет к нему доступа. Если проект нужен, попросите владельца открыть его или передать вам.">
+      <a tuiButton routerLink="/projects" size="m" iconStart="@tui.folder-open">К списку проектов</a>
+    </app-lost-state>
   } @else if (store.workspace.error()) {
-    <div class="missing">
-      <tui-icon icon="@tui.cloud-off" class="missing__icon" />
-      <h1>Не удалось открыть проект</h1>
-      <button tuiButton type="button" size="m" (click)="store.workspace.reload()">Повторить</button>
-    </div>
+    <app-lost-state heading="Не удалось открыть проект" text="Сервер не ответил. Проверьте подключение и попробуйте ещё раз.">
+      <button tuiButton type="button" size="m" iconStart="@tui.refresh-cw" (click)="store.workspace.reload()">Повторить</button>
+    </app-lost-state>
   } @else {
     <tui-loader size="l" class="pending" />
   }

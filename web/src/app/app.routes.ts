@@ -54,7 +54,11 @@ export const routes: Routes = [
         path: 'projects/:id',
         loadChildren: () => import('./features/workspace/workspace.routes').then((m) => m.workspaceRoutes),
       },
+      {
+        path: '**',
+        title: 'Страница не найдена - Пояснительная записка',
+        loadComponent: () => import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),
+      },
     ],
   },
-  { path: '**', redirectTo: '' },
 ];

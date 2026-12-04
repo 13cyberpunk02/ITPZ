@@ -65,29 +65,6 @@
   color: var(--tui-text-positive);
 }
 
-.missing {
-  display: grid;
-  justify-items: center;
-  gap: 0.5rem;
-  padding: 4rem 1rem;
-  text-align: center;
-
-  &__icon {
-    width: 3rem;
-    height: 3rem;
-    color: var(--tui-text-tertiary);
-  }
-
-  h1 {
-    margin: 0.5rem 0 0;
-  }
-
-  p {
-    margin: 0 0 1rem;
-    color: var(--tui-text-secondary);
-  }
-}
-
 .pending {
   padding: 4rem;
 }

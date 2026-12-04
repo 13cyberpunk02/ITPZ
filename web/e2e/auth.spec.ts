@@ -1,4 +1,4 @@
-import { ADMIN_LOGIN, ADMIN_PASSWORD, expect, test } from './fixtures';
+import { ADMIN_LOGIN, ADMIN_PASSWORD, expect, signIn, test } from './fixtures';
 
 test('неверный пароль - понятное сообщение, верный - список проектов', async ({ page }) => {
   await page.goto('/login');
@@ -27,4 +27,12 @@ test('закрытая страница открывается после вхо
   await expect(page).toHaveURL(/\/login/);
   await page.goto('/projects');
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('неизвестный адрес - страница «не найдено» с переходом к проектам', async ({ page }) => {
+  await signIn(page.request);
+  await page.goto('/no-such-page');
+  await expect(page.getByRole('heading', { name: 'Такой страницы нет' })).toBeVisible();
+  await page.getByRole('link', { name: 'К проектам' }).click();
+  await expect(page).toHaveURL(/\/projects$/);
 });

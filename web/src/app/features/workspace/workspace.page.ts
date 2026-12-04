@@ -1,3 +1,4 @@
+import { LostState } from '../../shared/brand/lost-state';
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { TuiButton, TuiDataList, TuiDialogService, TuiDropdown, TuiIcon, TuiLoader, TuiNotificationService, TuiTitle } from '@taiga-ui/core';
@@ -16,6 +17,7 @@ import { WorkspaceStore } from './workspace.store';
 @Component({
   selector: 'app-workspace-page',
   imports: [
+    LostState,
     RouterLink,
     RouterLinkActive,
     RouterOutlet,
