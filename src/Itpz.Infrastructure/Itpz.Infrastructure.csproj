@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
+    <PackageReference Include="EFCore.NamingConventions" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Itpz.Application\Itpz.Application.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Встроенные версии схемы: добавляются в базу при первом запуске. -->
+    <EmbeddedResource Include="Schemas\*.xsd;Schemas\*.xsl" LogicalName="Schemas.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
