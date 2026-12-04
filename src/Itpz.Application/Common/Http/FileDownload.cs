@@ -8,11 +8,14 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Itpz.Application.Common.Http;
 
-/// <summary>Файл для скачивания.</summary>
+/// <summary>Файл для скачивания (небольшой, целиком в памяти).</summary>
 public sealed record FileDownload(string FileName, string ContentType, byte[] Content);
 
+/// <summary>Файл из хранилища для скачивания потоком; поток закрывается после отправки.</summary>
+public sealed record StoredFileDownload(string FileName, string ContentType, Stream Content, long? Length = null);
+
 /// <summary>HTTP-ответ скачивания: файл или ошибка.</summary>
-public union ApiFile(FileContentHttpResult, ProblemHttpResult) : IResult, IEndpointMetadataProvider
+public union ApiFile(FileContentHttpResult, FileStreamHttpResult, ProblemHttpResult) : IResult, IEndpointMetadataProvider
 {
     public Task ExecuteAsync(HttpContext httpContext) => ((IResult)Value!).ExecuteAsync(httpContext);
 
@@ -33,6 +36,14 @@ public static class FileDownloadHttp
         where TError : Error => await pending switch
         {
             FileDownload file => TypedResults.File(file.Content, file.ContentType, file.FileName),
+            TError error => ResultHttp.Problem(error),
+            ValidationFailed failed => TypedResults.Problem(failed.Message, statusCode: StatusCodes.Status400BadRequest),
+        };
+
+    public static async Task<ApiFile> ToFile<TError>(this Task<Result<StoredFileDownload, TError>> pending)
+        where TError : Error => await pending switch
+        {
+            StoredFileDownload file => TypedResults.Stream(file.Content, file.ContentType, file.FileName),
             TError error => ResultHttp.Problem(error),
             ValidationFailed failed => TypedResults.Problem(failed.Message, statusCode: StatusCodes.Status400BadRequest),
         };

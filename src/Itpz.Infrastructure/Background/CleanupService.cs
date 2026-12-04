@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Itpz.Application.Common.Abstractions;
+using Itpz.Domain.Entities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -16,6 +18,9 @@ internal sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider t
 
     /// <summary>Отозванные токены держим сутки: по ним видно повторное использование.</summary>
     private static readonly TimeSpan RevokedRetention = TimeSpan.FromDays(1);
+
+    /// <summary>Незавершённая загрузка файла старше двух суток считается брошенной.</summary>
+    private static readonly TimeSpan AbandonedUpload = TimeSpan.FromDays(2);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -49,6 +54,31 @@ internal sealed class CleanupService(IServiceScopeFactory scopes, TimeProvider t
         if (removed > 0)
         {
             logger.LogInformation("Удалено устаревших токенов обновления: {Count}", removed);
+        }
+
+        await RemoveAbandonedUploadsAsync(db, scope.ServiceProvider.GetRequiredService<IFileStorage>(), now - AbandonedUpload, cancellationToken);
+    }
+
+    private async Task RemoveAbandonedUploadsAsync(AppDbContext db, IFileStorage storage, DateTimeOffset startedBefore, CancellationToken cancellationToken)
+    {
+        var abandoned = await db.ProjectFiles
+            .Where(file => file.Status == FileStatus.Uploading && file.CreatedAt < startedBefore)
+            .ToListAsync(cancellationToken);
+
+        foreach (var file in abandoned)
+        {
+            if (file.UploadId is { } uploadId)
+            {
+                await storage.AbortUploadAsync(file.StorageKey, uploadId, cancellationToken);
+            }
+
+            db.ProjectFiles.Remove(file);
+        }
+
+        if (abandoned.Count > 0)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Удалено брошенных загрузок файлов: {Count}", abandoned.Count);
         }
     }
 }

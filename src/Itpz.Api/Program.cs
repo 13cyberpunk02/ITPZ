@@ -8,6 +8,7 @@ using Itpz.Application.Common.Abstractions;
 using Itpz.Application.Common.Auth;
 using Itpz.Infrastructure;
 using Itpz.Infrastructure.Persistence;
+using Itpz.Infrastructure.Storage;
 
 // Логгер на время запуска; после сборки хоста его заменяет логгер из настроек Serilog.
 Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateLogger();
@@ -67,6 +68,7 @@ try
     app.MapApplicationEndpoints();
 
     await DatabaseInitializer.InitializeAsync(app.Services);
+    await StorageInitializer.InitializeAsync(app.Services);
     await app.RunAsync();
 }
 catch (Exception exception) when (exception is not HostAbortedException)

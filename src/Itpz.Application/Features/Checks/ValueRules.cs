@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Itpz.Application.Common.Schemas;
+using Itpz.Application.Common.Text;
 
 namespace Itpz.Application.Features.Checks;
 
@@ -72,19 +73,7 @@ public static class ValueRules
         return null;
     }
 
-    public static string Plural(int count, string one, string few, string many)
-    {
-        var lastTwo = count % 100;
-        var last = count % 10;
-        var word = lastTwo is >= 11 and <= 14 ? many : last switch
-        {
-            1 => one,
-            >= 2 and <= 4 => few,
-            _ => many,
-        };
-
-        return $"{count} {word}";
-    }
+    public static string Plural(int count, string one, string few, string many) => Russian.Plural(count, one, few, many);
 
     private static string? BaseTypeProblem(string value, string baseType) => baseType switch
     {

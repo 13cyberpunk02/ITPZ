@@ -11,13 +11,14 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Itpz.Application.Features.Workspaces;
 
 public sealed record PurgeWorkspaceCommand(Guid Id);
 
 /// <summary>Окончательное удаление проекта из корзины вместе с запиской и ошибками проверки.</summary>
-public sealed class PurgeWorkspaceHandler(IAppDbContext db, AuditLog audit) : ICommandHandler<PurgeWorkspaceCommand, Success, Error>
+public sealed class PurgeWorkspaceHandler(IAppDbContext db, IFileStorage storage, AuditLog audit, ILogger<PurgeWorkspaceHandler> logger) : ICommandHandler<PurgeWorkspaceCommand, Success, Error>
 {
     public async Task<Result<Success, Error>> Handle(PurgeWorkspaceCommand command, CancellationToken cancellationToken)
     {
@@ -36,9 +37,29 @@ public sealed class PurgeWorkspaceHandler(IAppDbContext db, AuditLog audit) : IC
             return WorkspaceErrors.NotInTrash;
         }
 
+        var files = await db.ProjectFiles
+            .Where(file => file.ProjectId == command.Id)
+            .Select(file => new { file.StorageKey, file.UploadId, Signatures = file.Signatures.Select(signature => signature.StorageKey).ToList() })
+            .ToListAsync(cancellationToken);
+
         audit.Write(AuditEventType.ProjectDeleted, "Проект удалён окончательно", project.Name, project.Code);
         await db.SaveChangesAsync(cancellationToken);
         await db.Projects.Where(candidate => candidate.Id == command.Id).ExecuteDeleteAsync(cancellationToken);
+
+        // Содержимое файлов - после удаления из базы; сбой хранилища не возвращает проект.
+        try
+        {
+            foreach (var upload in files.Where(file => file.UploadId is not null))
+            {
+                await storage.AbortUploadAsync(upload.StorageKey, upload.UploadId!, CancellationToken.None);
+            }
+
+            await storage.DeleteAsync([.. files.SelectMany(file => file.Signatures.Prepend(file.StorageKey))], CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Не удалось удалить файлы проекта {Id} из хранилища", command.Id);
+        }
 
         return Result.Success;
     }

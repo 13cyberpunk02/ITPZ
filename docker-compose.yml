@@ -35,6 +35,9 @@ services:
       ConnectionStrings__Database: Host=postgres;Database=itpz;Username=itpz;Password=${POSTGRES_PASSWORD:-itpz}
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?Задайте AUTH_SIGNING_KEY в .env}
       Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-true}
+      Storage__ServiceUrl: http://seaweedfs:8333
+      Storage__AccessKey: ${STORAGE_ACCESS_KEY:-itpz}
+      Storage__SecretKey: ${STORAGE_SECRET_KEY:-itpz-secret-change-me}
       Seed__AdminLogin: ${ADMIN_LOGIN:-admin}
       Seed__AdminPassword: ${ADMIN_PASSWORD:-}
       Api__Docs: "true"
