@@ -42,3 +42,8 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Сквозные тесты
+/test-results/
+/playwright-report/
+/blob-report/
