@@ -151,12 +151,12 @@ export class ProjectsPage {
     this.page.set(0);
   }
 
-  protected create(templateId: string | null = null): void {
+  protected create(templateId: string | null = null, fromFile = false): void {
     this.dialogs
       .open<Workspace | undefined>(new PolymorpheusComponent(CreateProjectDialog), {
-        label: 'Новый проект',
+        label: fromFile ? 'Проект из готовой записки' : 'Новый проект',
         size: 'm',
-        data: { templateId },
+        data: { templateId, fromFile },
       })
       .subscribe((created) => {
         if (created) {

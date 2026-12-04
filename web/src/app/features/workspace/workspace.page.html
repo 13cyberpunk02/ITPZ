@@ -11,6 +11,9 @@
           }
           <span>{{ types[project.type] }}</span>
           <span>формат {{ project.format.version }}</span>
+          @if (project.owner.id !== me()?.id) {
+            <span class="owner"><tui-icon icon="@tui.user-round" />{{ project.owner.name }}</span>
+          }
           @switch (project.status) {
             @case ('Done') { <span tuiChip size="xxs" appearance="positive">Завершён</span> }
             @case ('Template') { <span tuiChip size="xxs" appearance="info">Шаблон</span> }
@@ -80,6 +83,7 @@
                   }
                 }
               }
+              <button tuiOption type="button" role="menuitem" iconStart="@tui.user-round-pen" (click)="transfer(project)">Передать другому участнику</button>
               <button tuiOption type="button" role="menuitem" iconStart="@tui.trash-2" (click)="trash(project)">В корзину</button>
             </tui-data-list>
           </ng-template>

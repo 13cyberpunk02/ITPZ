@@ -83,6 +83,16 @@ public static partial class SchemaCompiler
         return (int.Parse(parts[0]), int.Parse(parts[1]));
     }
 
+    /// <summary>Номер версии из записки: «01.07» или «1.7»; null - не номер версии.</summary>
+    public static (int Major, int Minor)? TryParseVersion(string? version)
+    {
+        var parts = (version ?? string.Empty).Trim().Split('.');
+
+        return parts.Length == 2 && int.TryParse(parts[0], out var major) && int.TryParse(parts[1], out var minor) && major >= 0 && minor >= 0
+            ? (major, minor)
+            : null;
+    }
+
     private static string Describe(XmlSchemaException exception) =>
         exception.LineNumber > 0 ? $"Строка {exception.LineNumber}: {exception.Message}" : exception.Message;
 

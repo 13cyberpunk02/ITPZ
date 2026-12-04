@@ -1,14 +1,17 @@
 import { Component, computed, effect, inject, resource, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { TuiButton, TuiDialogContext, TuiDropdown, TuiError, TuiInput, tuiValidationErrorsProvider } from '@taiga-ui/core';
+import { TuiButton, TuiDialogContext, TuiDropdown, TuiError, TuiIcon, TuiInput, tuiValidationErrorsProvider } from '@taiga-ui/core';
 import { TuiButtonLoading, TuiChevron, TuiDataListWrapper, TuiSegmented, TuiSelect, TuiSwitch, TuiTextarea } from '@taiga-ui/kit';
 import { injectContext } from '@taiga-ui/polymorpheus';
 import { FormatsApi, WorkspacesApi } from '../../core/api/api';
 import { Format, PROJECT_TYPES, ProjectType, Workspace } from '../../core/api/models';
 import { toProblem } from '../../core/api/problem';
+import { inspectNoteFile, NoteFileInfo } from './note-file';
 
 export interface CreateProjectData {
   readonly templateId: string | null;
+  /** Сразу открыть загрузку готовой записки из XML. */
+  readonly fromFile?: boolean;
 }
 
 interface Option<T> {
@@ -26,6 +29,7 @@ interface Option<T> {
     TuiDataListWrapper,
     TuiDropdown,
     TuiError,
+    TuiIcon,
     TuiInput,
     TuiSegmented,
     TuiSelect,
@@ -50,8 +54,40 @@ export class CreateProjectDialog {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  /** 0 - пустая записка по формату, 1 - копия шаблона. */
-  protected readonly source = signal(this.context.data.templateId ? 1 : 0);
+  /** 0 - пустая записка по формату, 1 - копия шаблона, 2 - готовая записка из XML-файла. */
+  protected readonly source = signal(this.context.data.fromFile ? 2 : this.context.data.templateId ? 1 : 0);
+
+  protected readonly noteFile = signal<File | null>(null);
+  protected readonly noteInfo = signal<NoteFileInfo | null>(null);
+  protected readonly noteError = signal<string | null>(null);
+  protected readonly dragging = signal(false);
+
+  protected async pickNote(file: File | null | undefined): Promise<void> {
+    this.dragging.set(false);
+    this.noteError.set(null);
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith('.xml')) {
+      this.noteFile.set(null);
+      this.noteInfo.set(null);
+      this.noteError.set('Нужен файл .xml');
+      return;
+    }
+
+    this.noteFile.set(file);
+    const info = await inspectNoteFile(file);
+    this.noteInfo.set(info);
+
+    // Шифр из записки - если пользователь ещё не ввёл свой.
+    if (info.number && !this.form.controls.code.value.trim()) {
+      this.form.controls.code.setValue(info.number.slice(0, 100));
+    }
+  }
+
+  protected dropNote(event: DragEvent): void {
+    event.preventDefault();
+    void this.pickNote(event.dataTransfer?.files[0]);
+  }
 
   protected readonly typeOptions: readonly Option<ProjectType>[] = Object.entries(PROJECT_TYPES).map(([value, label]) => ({ value: value as ProjectType, label }));
 
@@ -101,13 +137,17 @@ export class CreateProjectDialog {
 
   protected async submit(): Promise<void> {
     const fromTemplate = this.source() === 1;
+    const fromFile = this.source() === 2;
     const sourceControl = fromTemplate ? this.form.controls.template : this.form.controls.format;
 
-    if (!sourceControl.value) {
+    if (fromFile) {
+      if (!this.noteFile()) this.noteError.set('Выберите XML-файл записки');
+    } else if (!sourceControl.value) {
       sourceControl.setErrors({ required: true });
     }
 
-    if (this.form.invalid) {
+    const invalid = (['name', 'code', 'type', 'comment'] as const).some((name) => this.form.controls[name].invalid) || (!fromFile && sourceControl.invalid);
+    if (invalid || (fromFile && (!this.noteFile() || this.noteInfo()?.problem))) {
       this.form.markAllAsTouched();
       return;
     }
@@ -117,19 +157,25 @@ export class CreateProjectDialog {
 
     try {
       const value = this.form.getRawValue();
-      const created = await this.workspaces.create({
+      const fields = {
         name: value.name.trim(),
         code: value.code.trim() || null,
         comment: value.comment.trim() || null,
         type: value.type!.value,
         isPublic: value.isPublic,
-        formatId: fromTemplate ? null : value.format!.value,
-        templateId: fromTemplate ? value.template!.value : null,
-      });
+      };
+      const created = fromFile
+        ? await this.workspaces.import(this.noteFile()!, fields)
+        : await this.workspaces.create({ ...fields, formatId: fromTemplate ? null : value.format!.value, templateId: fromTemplate ? value.template!.value : null });
       this.context.completeWith(created);
     } catch (error) {
       const problem = toProblem(error);
       let shown = false;
+
+      if (problem.fields['note']) {
+        this.noteError.set(problem.fields['note'][0]);
+        shown = true;
+      }
 
       for (const [field, messages] of Object.entries(problem.fields)) {
         const control = this.form.get(field === 'formatId' ? 'format' : field === 'templateId' ? 'template' : field);

@@ -10,6 +10,7 @@ import { PROJECT_TYPES, ProjectStatus, Workspace } from '../../core/api/models';
 import { toProblem } from '../../core/api/problem';
 import { SessionStore } from '../../core/auth/session.store';
 import { EditProjectDialog } from './edit-project.dialog';
+import { TransferProjectData, TransferProjectDialog } from './transfer-project.dialog';
 import { WorkspaceStore } from './workspace.store';
 
 @Component({
@@ -61,6 +62,7 @@ export class WorkspacePage {
   });
 
   protected readonly isAdmin = this.session.isAdmin;
+  protected readonly me = this.session.user;
 
   constructor() {
     effect(() => this.store.id.set(this.id()));
@@ -104,6 +106,24 @@ export class WorkspacePage {
       .open<Workspace | undefined>(new PolymorpheusComponent(EditProjectDialog), { label: 'Сведения о проекте', size: 'm', data: project })
       .subscribe((updated) => {
         if (updated) this.store.set(updated);
+      });
+  }
+
+  protected transfer(project: Workspace): void {
+    this.menuOpen.set(false);
+    this.dialogs
+      .open<Workspace | undefined>(new PolymorpheusComponent(TransferProjectDialog), {
+        label: 'Передать проект',
+        size: 's',
+        data: { project, isAdmin: this.isAdmin() } satisfies TransferProjectData,
+      })
+      .subscribe((moved) => {
+        if (!moved) return;
+        this.notifications.open(`Проект передан: ${moved.owner.name}`, { appearance: 'positive' }).subscribe();
+
+        // Свой закрытый проект после передачи больше не виден - возвращаемся к списку.
+        if (this.isAdmin() || moved.isPublic) this.store.set(moved);
+        else void this.router.navigate(['/projects']);
       });
   }
 

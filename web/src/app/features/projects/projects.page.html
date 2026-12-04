@@ -11,7 +11,10 @@
       </p>
     </hgroup>
     @if (view() === 'projects') {
-      <button tuiButton type="button" size="m" iconStart="@tui.plus" (click)="create()">Новый проект</button>
+      <div class="head-actions">
+        <button tuiButton type="button" size="m" appearance="secondary" iconStart="@tui.file-up" (click)="create(null, true)">Загрузить XML</button>
+        <button tuiButton type="button" size="m" iconStart="@tui.plus" (click)="create()">Новый проект</button>
+      </div>
     }
   </header>
 

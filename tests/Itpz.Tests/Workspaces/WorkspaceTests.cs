@@ -139,6 +139,30 @@ public sealed class WorkspaceTests(ApiFactory factory) : IClassFixture<ApiFactor
 
         Assert.Equal(toId, moved.GetProperty("owner").GetProperty("id").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await from.GetAsync($"/api/workspaces/{id}", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await from.PutAsJsonAsync($"/api/workspaces/{id}/owner", new { ownerId = toId }, Http.Json, Ct)).StatusCode);
+        // Бывший владелец проект больше не видит.
+        Assert.Equal(HttpStatusCode.NotFound, (await from.PutAsJsonAsync($"/api/workspaces/{id}/owner", new { ownerId = toId }, Http.Json, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Owner_hands_own_workspace_to_a_colleague_but_not_someone_elses()
+    {
+        var owner = await factory.UserAsync("ws-hand-owner");
+        var colleague = await factory.UserAsync("ws-hand-colleague");
+        var colleagueId = (await (await colleague.GetAsync("/api/session", Ct)).JsonAsync()).GetProperty("id").GetString();
+        var shared = Id(await owner.CreateWorkspaceAsync("Открытый", isPublic: true));
+        var own = Id(await owner.CreateWorkspaceAsync());
+
+        // Открытый чужой проект виден, но передать его нельзя.
+        Assert.Equal(HttpStatusCode.Forbidden, (await colleague.PutAsJsonAsync($"/api/workspaces/{shared}/owner", new { ownerId = colleagueId }, Http.Json, Ct)).StatusCode);
+
+        var people = await (await owner.GetAsync("/api/people?search=ws-hand-coll", Ct)).JsonAsync();
+        var person = Assert.Single(people.EnumerateArray());
+        Assert.Equal(colleagueId, person.GetProperty("id").GetString());
+        Assert.Equal("Петров ws-hand-colleague", person.GetProperty("name").GetString());
+        Assert.False(person.TryGetProperty("email", out _));
+
+        var moved = await (await owner.PutAsJsonAsync($"/api/workspaces/{own}/owner", new { ownerId = colleagueId }, Http.Json, Ct)).JsonAsync();
+        Assert.Equal(colleagueId, moved.GetProperty("owner").GetProperty("id").GetString());
+        Assert.True((await colleague.GetAsync($"/api/workspaces/{own}", Ct)).IsSuccessStatusCode);
     }
 }

@@ -88,6 +88,22 @@ export class WorkspacesApi {
     return firstValueFrom(this.http.put<Workspace>(`/api/workspaces/${id}`, fields));
   }
 
+  /** Новый проект из XML-файла записки; версия формата берётся из файла. */
+  import(note: File, fields: WorkspaceFields): Promise<Workspace> {
+    const form = new FormData();
+    form.append('note', note, note.name);
+    form.append('name', fields.name);
+    if (fields.code) form.append('code', fields.code);
+    if (fields.comment) form.append('comment', fields.comment);
+    form.append('type', fields.type);
+    form.append('isPublic', String(fields.isPublic));
+    return firstValueFrom(this.http.post<Workspace>('/api/workspaces/import', form));
+  }
+
+  transfer(id: string, ownerId: string): Promise<Workspace> {
+    return firstValueFrom(this.http.put<Workspace>(`/api/workspaces/${id}/owner`, { ownerId }));
+  }
+
   setStage(id: string, status: ProjectStatus): Promise<Workspace> {
     return firstValueFrom(this.http.put<Workspace>(`/api/workspaces/${id}/stage`, { status }));
   }
@@ -102,6 +118,22 @@ export class WorkspacesApi {
 
   purge(id: string): Promise<unknown> {
     return firstValueFrom(this.http.delete(`/api/workspaces/${id}`));
+  }
+}
+
+export interface Person {
+  readonly id: string;
+  readonly name: string;
+  readonly login: string;
+}
+
+/** Коллеги для выбора (ФИО и логин) - доступно всем. */
+@Service()
+export class PeopleApi {
+  private readonly http = inject(HttpClient);
+
+  search(search: string): Promise<readonly Person[]> {
+    return firstValueFrom(this.http.get<Person[]>('/api/people', { params: params({ search }) }));
   }
 }
 

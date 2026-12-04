@@ -27,6 +27,62 @@
   }
 }
 
+.drop {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border: 2px dashed var(--tui-border-normal);
+  border-radius: var(--tui-radius-m);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+
+  &:hover,
+  &_over {
+    border-color: var(--tui-background-accent-1);
+    background: var(--tui-background-neutral-1);
+  }
+
+  &:focus-within {
+    outline: 2px solid var(--tui-border-focus);
+  }
+
+  &_filled {
+    border-style: solid;
+    border-color: var(--tui-status-positive);
+  }
+
+  &_bad {
+    border-color: var(--tui-status-negative);
+  }
+
+  &__icon {
+    flex-shrink: 0;
+    width: 2rem;
+    height: 2rem;
+    color: var(--tui-text-secondary);
+  }
+
+  &__text {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
+
+    strong {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__hint {
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  &__bad {
+    color: var(--tui-text-negative);
+  }
+}
+
 .switch {
   display: flex;
   align-items: flex-start;

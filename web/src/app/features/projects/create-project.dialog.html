@@ -28,9 +28,42 @@
     <tui-segmented size="s" [activeItemIndex]="source()" (activeItemIndexChange)="source.set($event)">
       <button type="button">Пустая записка</button>
       <button type="button">Из шаблона</button>
+      <button type="button">Из XML-файла</button>
     </tui-segmented>
 
-    @if (source() === 0) {
+    @if (source() === 2) {
+      <label
+        class="drop"
+        [class.drop_over]="dragging()"
+        [class.drop_filled]="noteFile() && !noteInfo()?.problem"
+        [class.drop_bad]="noteError() || noteInfo()?.problem"
+        (dragover)="$event.preventDefault(); dragging.set(true)"
+        (dragleave)="dragging.set(false)"
+        (drop)="dropNote($event)"
+      >
+        <tui-icon [icon]="noteFile() && !noteInfo()?.problem ? '@tui.file-check' : '@tui.file-up'" class="drop__icon" />
+        <span class="drop__text">
+          @if (noteFile(); as file) {
+            <strong>{{ file.name }}</strong>
+            @if (noteInfo(); as info) {
+              @if (info.problem) {
+                <span class="drop__bad">{{ info.problem }}</span>
+              } @else {
+                <span>Формат {{ info.version }}@if (info.number) { · шифр записки {{ info.number }} }</span>
+              }
+            }
+            <span class="drop__hint">Нажмите или перетащите другой файл, чтобы заменить</span>
+          } @else {
+            <strong>Выберите XML-файл записки</strong>
+            <span class="drop__hint">или перетащите его сюда. Подойдёт записка из этой или другой программы; файлы из неё загрузите потом на вкладке «Файлы»</span>
+          }
+        </span>
+        <input type="file" accept=".xml" class="visually-hidden" (change)="pickNote($any($event.target).files[0]); $any($event.target).value = ''" />
+      </label>
+      @if (noteError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+    } @else if (source() === 0) {
       <tui-textfield tuiChevron [tuiTextfieldCleaner]="false" [stringify]="stringify" [identityMatcher]="matcher">
         <label tuiLabel for="format">Версия формата</label>
         <input id="format" tuiSelect formControlName="format" />
