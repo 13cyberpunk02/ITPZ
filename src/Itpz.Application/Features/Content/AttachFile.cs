@@ -53,7 +53,7 @@ public sealed class AttachFileHandler(IAppDbContext db, NoteWriter writer) : ICo
             return FileErrors.StillUploading;
         }
 
-        return await writer.WriteAsync(command.WorkspaceId, (_, document, format) => Attach(document, format, command, file), cancellationToken);
+        return await writer.WriteAsync(command.WorkspaceId, (_, document, format) => Attach(document, format, command, file), $"Указан файл {FileNames.Combine(file.RelativePath, file.Name)}", cancellationToken);
     }
 
     private static Result<XElement, Error> Attach(XDocument document, SchemaModel format, AttachFileCommand command, ProjectFile file)

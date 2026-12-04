@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
-import { TUI_DARK_MODE, TuiButton, TuiDataList, TuiDialogService, TuiDropdown, TuiTitle } from '@taiga-ui/core';
-import { TuiAvatar, TuiChevron } from '@taiga-ui/kit';
+import { TUI_DARK_MODE, TuiDataList, TuiDialogService, TuiDropdown, TuiIcon, TuiTitle } from '@taiga-ui/core';
+import { TuiAvatar } from '@taiga-ui/kit';
 import { TuiNavigation } from '@taiga-ui/layout';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 import { SessionStore } from '../core/auth/session.store';
@@ -11,7 +11,7 @@ const ASIDE_KEY = 'itpz.aside';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterLink, RouterOutlet, TuiAvatar, TuiButton, TuiChevron, TuiDataList, TuiDropdown, TuiNavigation, TuiTitle],
+  imports: [RouterLink, RouterOutlet, TuiAvatar, TuiDataList, TuiDropdown, TuiIcon, TuiNavigation, TuiTitle],
   templateUrl: './shell.html',
   styleUrl: './shell.scss',
 })

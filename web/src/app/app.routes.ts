@@ -45,6 +45,12 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/formats.page').then((m) => m.FormatsPage),
       },
       {
+        path: 'journal',
+        canActivate: [adminOnly],
+        title: 'Журнал действий - Пояснительная записка',
+        loadComponent: () => import('./features/admin/journal.page').then((m) => m.JournalPage),
+      },
+      {
         path: 'projects/:id',
         loadChildren: () => import('./features/workspace/workspace.routes').then((m) => m.workspaceRoutes),
       },

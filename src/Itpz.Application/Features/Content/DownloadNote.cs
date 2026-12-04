@@ -1,4 +1,5 @@
 using Itpz.Application.Common.Abstractions;
+using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
 using Itpz.Application.Common.Results;
@@ -16,7 +17,7 @@ namespace Itpz.Application.Features.Content;
 
 public sealed record DownloadNoteQuery(Guid WorkspaceId);
 
-public sealed class DownloadNoteHandler(WorkspaceAccess access) : IQueryHandler<DownloadNoteQuery, FileDownload, Error>
+public sealed class DownloadNoteHandler(IAppDbContext db, WorkspaceAccess access, AuditLog audit) : IQueryHandler<DownloadNoteQuery, FileDownload, Error>
 {
     public async Task<Result<FileDownload, Error>> Handle(DownloadNoteQuery query, CancellationToken cancellationToken)
     {
@@ -24,6 +25,9 @@ public sealed class DownloadNoteHandler(WorkspaceAccess access) : IQueryHandler<
         {
             return failure;
         }
+
+        audit.Write(AuditEventType.Downloaded, "Скачан XML записки", project.Name);
+        await db.SaveChangesAsync(cancellationToken);
 
         // PostgreSQL не хранит XML-объявление - выгружаемый файл получает его заново (с кодировкой UTF-8).
         var name = string.Concat((project.Code ?? project.Name).Select(symbol => Path.GetInvalidFileNameChars().Contains(symbol) ? '_' : symbol)).Trim();

@@ -16,7 +16,7 @@ namespace Itpz.Application.Features.Files;
 public sealed record DownloadFileQuery(Guid WorkspaceId, Guid FileId, Guid? SignatureId = null);
 
 /// <summary>Скачивание файла или его подписи потоком из хранилища.</summary>
-public sealed class DownloadFileHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files)
+public sealed class DownloadFileHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files, AuditLog audit)
     : IQueryHandler<DownloadFileQuery, StoredFileDownload, Error>
 {
     public async Task<Result<StoredFileDownload, Error>> Handle(DownloadFileQuery query, CancellationToken cancellationToken)
@@ -35,15 +35,24 @@ public sealed class DownloadFileHandler(IAppDbContext db, WorkspaceAccess access
         {
             var signature = await db.FileSignatures.FirstOrDefaultAsync(candidate => candidate.Id == signatureId && candidate.FileId == file.Id, cancellationToken);
 
-            return signature is null
-                ? FileErrors.SignatureNotFound
-                : new StoredFileDownload(signature.Name, "application/octet-stream", await storage.OpenReadAsync(signature.StorageKey, cancellationToken), signature.Size);
+            if (signature is null)
+            {
+                return FileErrors.SignatureNotFound;
+            }
+
+            audit.Write(AuditEventType.Downloaded, "Скачана подпись", FileNames.Combine(file.RelativePath, signature.Name), project.Name);
+            await db.SaveChangesAsync(cancellationToken);
+
+            return new StoredFileDownload(signature.Name, "application/octet-stream", await storage.OpenReadAsync(signature.StorageKey, cancellationToken), signature.Size);
         }
 
         if (file.Status == FileStatus.Uploading)
         {
             return FileErrors.StillUploading;
         }
+
+        audit.Write(AuditEventType.Downloaded, "Скачан файл", FileNames.Combine(file.RelativePath, file.Name), project.Name);
+        await db.SaveChangesAsync(cancellationToken);
 
         return new StoredFileDownload(file.Name, "application/octet-stream", await storage.OpenReadAsync(file.StorageKey, cancellationToken), file.Size);
     }

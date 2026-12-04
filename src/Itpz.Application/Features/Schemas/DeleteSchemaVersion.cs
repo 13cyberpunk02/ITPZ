@@ -1,8 +1,10 @@
 using Itpz.Application.Common.Abstractions;
+using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Auth;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
 using Itpz.Application.Common.Results;
+using Itpz.Domain.Entities;
 using Itpz.Application.Common.Schemas;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -13,7 +15,7 @@ namespace Itpz.Application.Features.Schemas;
 
 public sealed record DeleteSchemaVersionCommand(int Id);
 
-public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog schemas, XslCatalog templates) : ICommandHandler<DeleteSchemaVersionCommand, Success, Error>
+public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog schemas, XslCatalog templates, AuditLog audit) : ICommandHandler<DeleteSchemaVersionCommand, Success, Error>
 {
     public async Task<Result<Success, Error>> Handle(DeleteSchemaVersionCommand command, CancellationToken cancellationToken)
     {
@@ -33,6 +35,8 @@ public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog s
         }
 
         await db.SchemaVersions.Where(candidate => candidate.Id == command.Id).ExecuteDeleteAsync(cancellationToken);
+        audit.Write(AuditEventType.FormatChanged, "Удалена версия формата", $"{version.Major:D2}.{version.Minor:D2}");
+        await db.SaveChangesAsync(cancellationToken);
         schemas.Invalidate(command.Id);
         templates.Invalidate(command.Id);
 

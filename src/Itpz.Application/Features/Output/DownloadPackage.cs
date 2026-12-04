@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using Itpz.Application.Common.Abstractions;
+using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
 using Itpz.Application.Common.Results;
@@ -22,7 +23,7 @@ public sealed record DownloadPackageQuery(Guid WorkspaceId, bool All = false);
 /// Итоговый архив для сдачи: XML записки в корне, файлы - по своим папкам, подписи - рядом с файлами.
 /// Архив пишется прямо в ответ, без промежуточного файла на сервере.
 /// </summary>
-public sealed class DownloadPackageHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage)
+public sealed class DownloadPackageHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, AuditLog audit)
     : IQueryHandler<DownloadPackageQuery, GeneratedDownload, Error>
 {
     public async Task<Result<GeneratedDownload, Error>> Handle(DownloadPackageQuery query, CancellationToken cancellationToken)
@@ -43,6 +44,9 @@ public sealed class DownloadPackageHandler(IAppDbContext db, WorkspaceAccess acc
                 Signatures = file.Signatures.Select(signature => new { signature.Name, signature.StorageKey }).ToList(),
             })
             .ToListAsync(cancellationToken);
+
+        audit.Write(AuditEventType.Downloaded, query.All ? "Скачан архив со всеми файлами" : "Скачан архив для сдачи", project.Name, $"файлов: {files.Count}");
+        await db.SaveChangesAsync(cancellationToken);
 
         var baseName = SafeName(project.Code ?? project.Name);
         var note = Encoding.UTF8.GetBytes(NoteXml.Serialize(NoteXml.Parse(project.Note.Content)));

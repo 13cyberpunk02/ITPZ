@@ -1,0 +1,117 @@
+<div class="page">
+  <header tuiHeader class="head">
+    <hgroup tuiTitle>
+      <h1>Журнал действий</h1>
+      <p tuiSubtitle>Кто, когда и что делал: входы, изменения проектов и записок, файлы, скачивания, администрирование</p>
+    </hgroup>
+    <div class="head__actions">
+      <button tuiButton type="button" size="m" appearance="secondary" iconStart="@tui.refresh-cw" [loading]="loading()" (click)="load(true)">Обновить</button>
+      <a tuiButton size="m" appearance="secondary" iconStart="@tui.file-spreadsheet" [href]="exportUrl()" download>Выгрузить в Excel</a>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <tui-textfield class="search" iconStart="@tui.search" [tuiTextfieldCleaner]="true">
+      <input tuiInput placeholder="Поиск: проект, файл, логин, действие" aria-label="Поиск по журналу" [(ngModel)]="search" autocomplete="off" />
+    </tui-textfield>
+
+    <tui-textfield class="person" tuiChevron iconStart="@tui.user" [stringify]="personName()" [tuiTextfieldCleaner]="true">
+      <input tuiComboBox placeholder="Все участники" aria-label="Участник" [ngModel]="userId()" (ngModelChange)="userId.set($event ?? null)" />
+      <tui-data-list-wrapper *tuiDropdown [items]="peopleIds() | tuiFilterByInput" emptyContent="Никого не найдено" />
+    </tui-textfield>
+  </div>
+
+  <div class="toolbar">
+    <tui-segmented size="s" [activeItemIndex]="period()" (activeItemIndexChange)="setPeriod($event)" aria-label="Период">
+      @for (label of periods; track label) {
+        <button type="button">{{ label }}</button>
+      }
+    </tui-segmented>
+
+    <tui-textfield class="range" tuiTextfieldSize="s" [tuiTextfieldCleaner]="true">
+      <input tuiInputDateRange placeholder="Свой период" aria-label="Свой период" [ngModel]="range()" (ngModelChange)="setRange($event)" />
+      <tui-calendar-range *tuiDropdown />
+    </tui-textfield>
+  </div>
+
+  <div class="kinds" role="group" aria-label="Виды действий">
+    @for (category of categories; track category.key) {
+      <button
+        type="button"
+        class="kind"
+        [class.kind_on]="selected().has(category.key)"
+        [attr.data-kind]="category.key"
+        [attr.aria-pressed]="selected().has(category.key)"
+        (click)="toggle(category.key)"
+      >
+        <tui-icon [icon]="category.icon" />
+        {{ category.label }}
+      </button>
+    }
+    @if (filtered()) {
+      <button tuiButton type="button" size="xs" appearance="flat" iconStart="@tui.x" (click)="reset()">Сбросить фильтры</button>
+    }
+  </div>
+
+  <p class="summary" aria-live="polite">
+    @if (!loading() || entries().length) {
+      {{ total() | plural: 'запись' : 'записи' : 'записей' }}
+      @if (total() > entries().length) { · показаны первые {{ entries().length }} }
+    }
+  </p>
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  <tui-loader [loading]="loading() && !entries().length" [overlay]="true" class="content">
+    @for (day of days(); track day.key) {
+      <section class="day">
+        <h2 class="day__title">{{ day.label }}</h2>
+        <ol class="list">
+          @for (entry of day.entries; track entry.id) {
+            <li class="entry" [class.entry_alert]="entry.type === 'LoginFailed'" [attr.data-kind]="category(entry).key">
+              <time class="entry__time" [attr.datetime]="entry.occurredAt" [title]="entry.occurredAt | date: 'dd.MM.yyyy HH:mm:ss'">
+                {{ entry.occurredAt | date: 'HH:mm' }}
+              </time>
+              <span class="entry__icon" aria-hidden="true">
+                <tui-icon [icon]="entry.type === 'LoginFailed' ? '@tui.shield-alert' : category(entry).icon" />
+              </span>
+              <div class="entry__main">
+                <span class="entry__what">
+                  {{ entry.title }}
+                  @if (entry.entity) { <strong>{{ entry.entity }}</strong> }
+                </span>
+                @if (entry.details) { <span class="entry__details">{{ entry.details }}</span> }
+              </div>
+              @if (entry.userId) {
+                <button type="button" class="entry__who" [title]="'Показать только действия: ' + entry.userName" (click)="userId.set(entry.userId)">
+                  <span tuiAvatar size="xs" [round]="true" appearance="secondary">{{ initials(entry.userName) }}</span>
+                  {{ entry.userName }}
+                </button>
+              } @else {
+                <span class="entry__who entry__who_none">{{ entry.userName }}</span>
+              }
+            </li>
+          }
+        </ol>
+      </section>
+    } @empty {
+      @if (!loading()) {
+        <div class="empty">
+          <tui-icon icon="@tui.scroll-text" class="empty__icon" />
+          <p>{{ filtered() ? 'По выбранным условиям действий нет' : 'В журнале пока нет записей' }}</p>
+          @if (filtered()) {
+            <button tuiButton type="button" size="s" appearance="secondary" (click)="reset()">Сбросить фильтры</button>
+          }
+        </div>
+      }
+    }
+
+    @if (total() > entries().length) {
+      <div class="more">
+        <button tuiButton type="button" size="m" appearance="secondary" [loading]="loading()" (click)="load(false)">Показать ещё</button>
+      </div>
+    }
+  </tui-loader>
+</div>

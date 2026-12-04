@@ -1,4 +1,5 @@
 using Itpz.Application.Common.Abstractions;
+using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
 using Itpz.Application.Common.Results;
@@ -16,7 +17,7 @@ namespace Itpz.Application.Features.Checks;
 public sealed record RunCheckCommand(Guid WorkspaceId);
 
 /// <summary>Полная проверка записки по XSD. Доступна всем, кто видит проект: завершённый тоже можно проверить.</summary>
-public sealed class RunCheckHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats, CheckRunner runner)
+public sealed class RunCheckHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats, CheckRunner runner, AuditLog audit)
     : ICommandHandler<RunCheckCommand, CheckReport, Error>
 {
     public async Task<Result<CheckReport, Error>> Handle(RunCheckCommand command, CancellationToken cancellationToken)
@@ -29,6 +30,7 @@ public sealed class RunCheckHandler(IAppDbContext db, WorkspaceAccess access, Sc
         var format = await formats.GetAsync(project.SchemaVersionId, cancellationToken)
             ?? throw new InvalidOperationException($"Нет версии формата {project.SchemaVersionId}");
         var report = await runner.RefreshAsync(project, NoteXml.Parse(project.Note.Content), format, cancellationToken);
+        audit.Write(AuditEventType.CheckRun, "Проверка записки", project.Name, report.IsValid ? "ошибок нет" : $"ошибок: {report.Total}");
         await db.SaveChangesAsync(cancellationToken);
 
         return report;

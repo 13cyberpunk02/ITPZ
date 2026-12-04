@@ -6,6 +6,8 @@ import {
   ContentNode,
   CreateWorkspace,
   Format,
+  JournalEntry,
+  JournalType,
   Paged,
   ProjectFile,
   ProjectStatus,
@@ -150,6 +152,10 @@ export class MembersApi {
     return firstValueFrom(this.http.get<Paged<User>>('/api/members', { params: params({ search, active, page, pageSize }) }));
   }
 
+  get(id: string): Promise<User> {
+    return firstValueFrom(this.http.get<User>(`/api/members/${id}`));
+  }
+
   create(login: string, password: string, fields: MemberFields): Promise<User> {
     return firstValueFrom(this.http.post<User>('/api/members', { login, password, ...fields }));
   }
@@ -165,6 +171,34 @@ export class MembersApi {
   resetPassword(id: string, newPassword: string): Promise<unknown> {
     return firstValueFrom(this.http.put(`/api/members/${id}/password`, { newPassword }));
   }
+}
+
+export interface JournalFilter {
+  readonly search?: string;
+  readonly userId?: string | null;
+  readonly types?: readonly JournalType[];
+  readonly from?: Date | null;
+  readonly to?: Date | null;
+}
+
+/** Журнал действий (только для администратора). */
+@Service()
+export class JournalApi {
+  private readonly http = inject(HttpClient);
+
+  list(filter: JournalFilter, page: number, pageSize: number): Promise<Paged<JournalEntry>> {
+    return firstValueFrom(this.http.get<Paged<JournalEntry>>('/api/journal', { params: journalParams(filter).set('page', page).set('pageSize', pageSize) }));
+  }
+
+  exportUrl(filter: JournalFilter): string {
+    return `/api/journal/export?${journalParams(filter).set('offset', new Date().getTimezoneOffset()).toString()}`;
+  }
+}
+
+function journalParams(filter: JournalFilter): HttpParams {
+  let result = params({ search: filter.search, userId: filter.userId, from: filter.from?.toISOString(), to: filter.to?.toISOString() });
+  for (const type of filter.types ?? []) result = result.append('type', type);
+  return result;
 }
 
 /** Записка: чтение и сохранение разделов. */

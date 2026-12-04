@@ -17,7 +17,7 @@ namespace Itpz.Application.Features.Files;
 public sealed record AddSignatureCommand(Guid WorkspaceId, Guid FileId, string Name, ReadOnlyMemory<byte> Content);
 
 /// <summary>Открепленная электронная подпись файла (обычно .sig). Подписей у файла может быть несколько.</summary>
-public sealed class AddSignatureHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files)
+public sealed class AddSignatureHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files, AuditLog audit)
     : ICommandHandler<AddSignatureCommand, FileResponse, Error>
 {
     public async Task<Result<FileResponse, Error>> Handle(AddSignatureCommand command, CancellationToken cancellationToken)
@@ -55,6 +55,7 @@ public sealed class AddSignatureHandler(IAppDbContext db, WorkspaceAccess access
 
         await storage.PutAsync(signature.StorageKey, command.Content, cancellationToken);
         db.FileSignatures.Add(signature);
+        audit.Write(AuditEventType.FileChanged, "Добавлена подпись", FileNames.Combine(file.RelativePath, command.Name), project.Name);
         await db.SaveChangesAsync(cancellationToken);
 
         return await files.ResponseAsync(file.Id, cancellationToken);
@@ -63,7 +64,7 @@ public sealed class AddSignatureHandler(IAppDbContext db, WorkspaceAccess access
 
 public sealed record DeleteSignatureCommand(Guid WorkspaceId, Guid FileId, Guid SignatureId);
 
-public sealed class DeleteSignatureHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files, ILogger<DeleteSignatureHandler> logger)
+public sealed class DeleteSignatureHandler(IAppDbContext db, WorkspaceAccess access, IFileStorage storage, FileStore files, AuditLog audit, ILogger<DeleteSignatureHandler> logger)
     : ICommandHandler<DeleteSignatureCommand, FileResponse, Error>
 {
     public async Task<Result<FileResponse, Error>> Handle(DeleteSignatureCommand command, CancellationToken cancellationToken)
@@ -84,6 +85,7 @@ public sealed class DeleteSignatureHandler(IAppDbContext db, WorkspaceAccess acc
         }
 
         db.FileSignatures.Remove(signature);
+        audit.Write(AuditEventType.FileChanged, "Удалена подпись", FileNames.Combine(file.RelativePath, signature.Name), project.Name);
         await db.SaveChangesAsync(cancellationToken);
 
         try

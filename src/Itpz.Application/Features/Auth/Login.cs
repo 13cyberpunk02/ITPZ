@@ -43,6 +43,8 @@ public sealed class LoginHandler(
         if (!passwords.Verify(command.Password, user?.PasswordHash ?? string.Empty) || user is null)
         {
             logger.LogWarning("Неудачная попытка входа: {Login}", login);
+            audit.Write(AuditEventType.LoginFailed, "Неверный логин или пароль", login, actor: user, actorName: "Неизвестный пользователь");
+            await db.SaveChangesAsync(cancellationToken);
 
             return new Unauthorized("Неверный логин или пароль");
         }
@@ -50,6 +52,8 @@ public sealed class LoginHandler(
         if (!user.IsActive)
         {
             logger.LogWarning("Попытка входа заблокированного пользователя: {Login}", login);
+            audit.Write(AuditEventType.LoginFailed, "Попытка входа отключённого пользователя", login, actor: user);
+            await db.SaveChangesAsync(cancellationToken);
 
             return new Unauthorized("Учётная запись заблокирована. Обратитесь к администратору.");
         }

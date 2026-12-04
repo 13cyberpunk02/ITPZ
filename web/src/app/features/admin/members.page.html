@@ -58,6 +58,7 @@
                 <tui-data-list role="menu">
                   <button tuiOption type="button" role="menuitem" iconStart="@tui.pencil" (click)="edit(user)">Изменить</button>
                   <button tuiOption type="button" role="menuitem" iconStart="@tui.key-round" (click)="resetPassword(user)">Задать пароль</button>
+                  <a tuiOption role="menuitem" iconStart="@tui.scroll-text" routerLink="/journal" [queryParams]="{ user: user.id }">Действия в журнале</a>
                   @if (user.id !== me()?.id) {
                     <button tuiOption type="button" role="menuitem" [iconStart]="user.isActive ? '@tui.user-x' : '@tui.user-check'" (click)="toggle(user)">
                       {{ user.isActive ? 'Отключить' : 'Включить' }}

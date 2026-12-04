@@ -50,7 +50,7 @@ public sealed record SaveContentNodeCommand(Guid WorkspaceId, string? Path, Save
 public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<SaveContentNodeCommand, ContentNodeResponse, Error>
 {
     public Task<Result<ContentNodeResponse, Error>> Handle(SaveContentNodeCommand command, CancellationToken cancellationToken) =>
-        writer.WriteAsync(command.WorkspaceId, (_, document, format) => Apply(document, format, command), cancellationToken);
+        writer.WriteAsync(command.WorkspaceId, (_, document, format) => Apply(document, format, command), "Изменён раздел записки", cancellationToken);
 
     private static Result<XElement, Error> Apply(XDocument document, SchemaModel format, SaveContentNodeCommand command)
     {

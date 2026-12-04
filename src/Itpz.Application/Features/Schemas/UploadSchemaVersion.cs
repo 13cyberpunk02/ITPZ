@@ -1,4 +1,5 @@
 using Itpz.Application.Common.Abstractions;
+using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Auth;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
@@ -18,6 +19,7 @@ public sealed record UploadSchemaVersionCommand(string Xsd, string Xsl);
 public sealed class UploadSchemaVersionHandler(
     IAppDbContext db,
     SchemaVersionImporter importer,
+    AuditLog audit,
     ILogger<UploadSchemaVersionHandler> logger) : ICommandHandler<UploadSchemaVersionCommand, SchemaVersionResponse, Conflict>
 {
     public async Task<Result<SchemaVersionResponse, Conflict>> Handle(UploadSchemaVersionCommand command, CancellationToken cancellationToken)
@@ -40,6 +42,7 @@ public sealed class UploadSchemaVersionHandler(
         }
 
         db.SchemaVersions.Add(version);
+        audit.Write(AuditEventType.FormatChanged, "Добавлена версия формата", version.Name);
         await db.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Загружена версия схемы {Version}", version.Name);
 

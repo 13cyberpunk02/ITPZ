@@ -10,23 +10,25 @@
 
   @if (user(); as current) {
     <button
-      tuiButton
       type="button"
-      appearance="icon"
-      size="s"
-      tuiChevron
       class="user"
+      [class.user_open]="menuOpen()"
       [tuiDropdown]="menu"
       [(tuiDropdownOpen)]="menuOpen"
       [attr.aria-label]="'Меню пользователя ' + current.fullName"
     >
-      <span tuiAvatar size="xs" appearance="accent" [round]="true">{{ initials() }}</span>
-      <span class="user__name">{{ current.lastName }} {{ current.firstName }}</span>
+      <span tuiAvatar size="s" [round]="true" class="user__avatar">{{ initials() }}</span>
+      <span class="user__text">
+        <span class="user__name">{{ current.lastName }} {{ current.firstName }}</span>
+        <span class="user__role">{{ isAdmin() ? 'Администратор' : 'Пользователь' }}</span>
+      </span>
+      <tui-icon icon="@tui.chevron-down" class="user__chevron" />
     </button>
 
     <ng-template #menu>
       <tui-data-list role="menu" aria-label="Меню пользователя">
         <div class="menu-head">
+          <span tuiAvatar size="m" [round]="true" class="user__avatar">{{ initials() }}</span>
           <span tuiTitle>
             {{ current.fullName }}
             <span tuiSubtitle>{{ current.login }} · {{ isAdmin() ? 'администратор' : 'пользователь' }}</span>
@@ -52,6 +54,7 @@
       <hr class="separator" />
       <a tuiAsideItem iconStart="@tui.users" routerLink="/members">Участники</a>
       <a tuiAsideItem iconStart="@tui.file-code" routerLink="/formats">Форматы записки</a>
+      <a tuiAsideItem iconStart="@tui.scroll-text" routerLink="/journal">Журнал действий</a>
     }
 
     <footer>

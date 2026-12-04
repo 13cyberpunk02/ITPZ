@@ -14,4 +14,8 @@ public enum AuditEventType
     FileUploaded = 10,
     FileChanged = 11,
     FileDeleted = 12,
+    LoginFailed = 13,
+    FormatChanged = 14,
+    Downloaded = 15,
+    CheckRun = 16,
 }

@@ -1,5 +1,6 @@
 import { Component, effect, inject, linkedSignal, resource, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { TuiButton, TuiDataList, TuiDialogService, TuiDropdown, TuiInput, TuiLoader, TuiNotificationService, TuiTitle } from '@taiga-ui/core';
 import { TuiAvatar, TuiChip, TuiPagination, TuiSegmented } from '@taiga-ui/kit';
 import { TuiHeader } from '@taiga-ui/layout';
@@ -17,7 +18,7 @@ const ACTIVE: readonly (boolean | null)[] = [true, false, null];
 
 @Component({
   selector: 'app-members-page',
-  imports: [AgoPipe, FormsModule, FullDatePipe, PluralPipe, TuiAvatar, TuiButton, TuiChip, TuiDataList, TuiDropdown, TuiHeader, TuiInput, TuiLoader, TuiPagination, TuiSegmented, TuiTitle],
+  imports: [AgoPipe, FormsModule, RouterLink, FullDatePipe, PluralPipe, TuiAvatar, TuiButton, TuiChip, TuiDataList, TuiDropdown, TuiHeader, TuiInput, TuiLoader, TuiPagination, TuiSegmented, TuiTitle],
   templateUrl: './members.page.html',
   styleUrl: './admin.scss',
 })

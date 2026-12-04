@@ -227,3 +227,32 @@ export interface UploadState {
   readonly nextPart: number;
   readonly totalParts: number;
 }
+
+export type JournalType =
+  | 'Login'
+  | 'Logout'
+  | 'LoginFailed'
+  | 'UserCreated'
+  | 'UserChanged'
+  | 'UserStatusChanged'
+  | 'ProjectCreated'
+  | 'ProjectChanged'
+  | 'ProjectDeleted'
+  | 'NoteChanged'
+  | 'CheckRun'
+  | 'FileUploaded'
+  | 'FileChanged'
+  | 'FileDeleted'
+  | 'Downloaded'
+  | 'FormatChanged';
+
+export interface JournalEntry {
+  readonly id: number;
+  readonly occurredAt: string;
+  readonly type: JournalType;
+  readonly userId: string | null;
+  readonly userName: string;
+  readonly title: string;
+  readonly entity: string | null;
+  readonly details: string | null;
+}
