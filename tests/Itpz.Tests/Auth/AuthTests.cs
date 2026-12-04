@@ -32,10 +32,10 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("httponly", access, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("secure", access, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("samesite=strict", access, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("path=/api/auth", refresh, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/api/session", refresh, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("token", await response.Content.ReadAsStringAsync(Ct), StringComparison.OrdinalIgnoreCase);
 
-        var me = await client.GetAsync("/api/auth/me", Ct);
+        var me = await client.GetAsync("/api/session", Ct);
         Assert.Equal(HttpStatusCode.OK, me.StatusCode);
     }
 
@@ -65,7 +65,7 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         using var content = new StringContent("{\"login\": 42, \"password\": \"x\"}", System.Text.Encoding.UTF8, "application/json");
 
-        var response = await factory.Raw().PostAsync("/api/auth/login", content, Ct);
+        var response = await factory.Raw().PostAsync("/api/session", content, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var problem = await response.JsonAsync();
@@ -80,10 +80,10 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var token = signedIn.CookieValue("itpz_access");
         var client = factory.Raw();
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/session", Ct)).StatusCode);
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/session", Ct)).StatusCode);
     }
 
     [Fact]
@@ -93,18 +93,18 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
         var first = "itpz_refresh=" + login.CookieValue("itpz_refresh");
         var client = factory.Raw();
 
-        var rotated = await client.PostWithCookieAsync("/api/auth/refresh", first);
+        var rotated = await client.PostWithCookieAsync("/api/session/renew", first);
         Assert.Equal(HttpStatusCode.OK, rotated.StatusCode);
         var second = "itpz_refresh=" + rotated.CookieValue("itpz_refresh");
         Assert.NotEqual(first, second);
 
         // Вторая вкладка обновилась тем же токеном почти одновременно - это не кража.
-        Assert.Equal(HttpStatusCode.OK, (await client.PostWithCookieAsync("/api/auth/refresh", first)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.PostWithCookieAsync("/api/session/renew", first)).StatusCode);
 
         // Через минуту старый токен - признак кражи: отзываются все сессии, включая новую.
         factory.Time.Advance(TimeSpan.FromMinutes(1));
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostWithCookieAsync("/api/auth/refresh", first)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostWithCookieAsync("/api/auth/refresh", second)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostWithCookieAsync("/api/session/renew", first)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostWithCookieAsync("/api/session/renew", second)).StatusCode);
     }
 
     [Fact]
@@ -112,27 +112,27 @@ public sealed class AuthTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var client = await factory.SignedInAsync();
 
-        var logout = await client.PostAsync("/api/auth/logout", null, Ct);
+        var logout = await client.DeleteAsync("/api/session", Ct);
 
         Assert.Equal(HttpStatusCode.NoContent, logout.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/auth/refresh", null, Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/auth/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsync("/api/session/renew", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/session", Ct)).StatusCode);
     }
 
     [Fact]
     public async Task Change_password_checks_current_and_keeps_session()
     {
         var admin = await factory.SignedInAsync();
-        await admin.PostAsJsonAsync("/api/users", new { login = "changer", password = "Start12345", lastName = "Иванов", firstName = "Иван" }, Http.Json, Ct);
+        await admin.PostAsJsonAsync("/api/members", new { login = "changer", password = "Start12345", lastName = "Иванов", firstName = "Иван" }, Http.Json, Ct);
         var client = await factory.SignedInAsync("changer", "Start12345");
 
-        var wrong = await client.PutAsJsonAsync("/api/auth/password", new { currentPassword = "Wrong12345", newPassword = "Next12345" }, Http.Json, Ct);
+        var wrong = await client.PutAsJsonAsync("/api/profile/password", new { currentPassword = "Wrong12345", newPassword = "Next12345" }, Http.Json, Ct);
         Assert.Equal(HttpStatusCode.BadRequest, wrong.StatusCode);
         Assert.True((await wrong.JsonAsync()).GetProperty("errors").TryGetProperty("currentPassword", out _));
 
-        var changed = await client.PutAsJsonAsync("/api/auth/password", new { currentPassword = "Start12345", newPassword = "Next12345" }, Http.Json, Ct);
+        var changed = await client.PutAsJsonAsync("/api/profile/password", new { currentPassword = "Start12345", newPassword = "Next12345" }, Http.Json, Ct);
         Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/me", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/session", Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.Browser().LoginAsync("changer", "Start12345")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await factory.Browser().LoginAsync("changer", "Next12345")).StatusCode);
     }

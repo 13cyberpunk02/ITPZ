@@ -31,10 +31,10 @@ public sealed class GetSchemaElementHandler(SchemaCatalog schemas) : IQueryHandl
 internal sealed class GetSchemaElementEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/schemas/{id:int}/elements", (int id, string? path, GetSchemaElementHandler handler, CancellationToken cancellationToken) =>
+        .MapGet("/formats/{id:int}/tree", (int id, string? path, GetSchemaElementHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new GetSchemaElementQuery(id, path), cancellationToken).ToHttp())
         .RequireAuthorization()
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Описание элемента схемы")
         .WithDescription("Элемент по пути (например, ExplanatoryNote/ProjectDecisionDocuments/Document) и один уровень его содержимого - для построения формы.");
 }

@@ -33,7 +33,7 @@ try
     builder.Services.AddOpenApi(options => options.AddDocumentTransformer((document, _, _) =>
     {
         document.Info.Title = "ИТПЗ - Пояснительная записка";
-        document.Info.Description = "ООО «Институт Теплоэнергетики». Подготовка пояснительных записок по XML-схемам Минстроя. Вход - HttpOnly-cookie (POST /api/auth/login).";
+        document.Info.Description = "ООО «Институт Теплоэнергетики». Подготовка пояснительных записок по XML-схемам Минстроя. Вход - HttpOnly-cookie (POST /api/session).";
 
         return Task.CompletedTask;
     }));

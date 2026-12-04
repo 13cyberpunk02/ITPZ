@@ -41,7 +41,7 @@ public sealed class LogoutHandler(IAppDbContext db, AuditLog audit, TimeProvider
 internal sealed class LogoutEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPost("/auth/logout", async (LogoutHandler handler, HttpRequest request, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
+        .MapDelete("/session", async (LogoutHandler handler, HttpRequest request, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
         {
             var result = await handler.Handle(new LogoutCommand(AuthCookies.ReadRefresh(request)), cancellationToken);
             AuthCookies.Clear(response, options.Value);
@@ -49,7 +49,7 @@ internal sealed class LogoutEndpoint : IEndpoint
             return result.ToHttp();
         })
         .AllowAnonymous()
-        .WithTags("Вход")
+        .WithTags("Сессия")
         .WithSummary("Выход")
         .WithDescription("Отзывает токен обновления и удаляет cookie сессии.");
 }

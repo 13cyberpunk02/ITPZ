@@ -42,10 +42,10 @@ public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog s
 internal sealed class DeleteSchemaVersionEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapDelete("/schemas/{id:int}", (int id, DeleteSchemaVersionHandler handler, CancellationToken cancellationToken) =>
+        .MapDelete("/formats/{id:int}", (int id, DeleteSchemaVersionHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new DeleteSchemaVersionCommand(id), cancellationToken).ToHttp())
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Удаление версии схемы")
         .WithDescription("Только если по версии нет проектов.");
 }

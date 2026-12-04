@@ -66,7 +66,7 @@ public sealed class LoginHandler(
 internal sealed class LoginEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPost("/auth/login", async (LoginRequest request, LoginHandler handler, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
+        .MapPost("/session", async (LoginRequest request, LoginHandler handler, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
         {
             var result = await handler.Handle(request, cancellationToken);
 
@@ -80,7 +80,7 @@ internal sealed class LoginEndpoint : IEndpoint
         .Validate<LoginRequest>()
         .AllowAnonymous()
         .RequireRateLimiting(Policies.LoginRateLimit)
-        .WithTags("Вход")
+        .WithTags("Сессия")
         .WithSummary("Вход по логину и паролю")
         .WithDescription("Устанавливает HttpOnly-cookie сессии и возвращает данные пользователя.");
 }

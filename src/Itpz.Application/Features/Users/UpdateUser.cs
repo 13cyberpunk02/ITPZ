@@ -58,10 +58,10 @@ public sealed class UpdateUserHandler(IAppDbContext db, ICurrentUser currentUser
 internal sealed class UpdateUserEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPut("/users/{id:guid}", (Guid id, UpdateUserRequest request, UpdateUserHandler handler, CancellationToken cancellationToken) =>
+        .MapPut("/members/{id:guid}", (Guid id, UpdateUserRequest request, UpdateUserHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new UpdateUserCommand(id, request), cancellationToken).ToHttp())
         .Validate<UpdateUserRequest>()
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Изменение пользователя");
 }

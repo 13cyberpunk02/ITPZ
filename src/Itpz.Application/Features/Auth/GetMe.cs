@@ -28,8 +28,8 @@ public sealed class GetMeHandler(IAppDbContext db, ICurrentUser currentUser) : I
 internal sealed class GetMeEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/auth/me", (GetMeHandler handler, CancellationToken cancellationToken) => handler.Handle(new GetMeQuery(), cancellationToken).ToHttp())
+        .MapGet("/session", (GetMeHandler handler, CancellationToken cancellationToken) => handler.Handle(new GetMeQuery(), cancellationToken).ToHttp())
         .RequireAuthorization()
-        .WithTags("Вход")
+        .WithTags("Сессия")
         .WithSummary("Текущий пользователь");
 }

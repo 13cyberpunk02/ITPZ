@@ -9,7 +9,7 @@ internal static class Http
     public static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
     public static async Task<HttpResponseMessage> LoginAsync(this HttpClient client, string login, string password) =>
-        await client.PostAsJsonAsync("/api/auth/login", new { login, password }, Json, TestContext.Current.CancellationToken);
+        await client.PostAsJsonAsync("/api/session", new { login, password }, Json, TestContext.Current.CancellationToken);
 
     public static async Task<HttpClient> SignedInAsync(this ApiFactory factory, string login = ApiFactory.AdminLogin, string password = ApiFactory.AdminPassword)
     {

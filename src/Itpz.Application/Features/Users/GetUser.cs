@@ -25,9 +25,9 @@ public sealed class GetUserHandler(IAppDbContext db) : IQueryHandler<GetUserQuer
 internal sealed class GetUserEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/users/{id:guid}", (Guid id, GetUserHandler handler, CancellationToken cancellationToken) =>
+        .MapGet("/members/{id:guid}", (Guid id, GetUserHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new GetUserQuery(id), cancellationToken).ToHttp())
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Пользователь");
 }

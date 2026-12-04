@@ -55,9 +55,9 @@ public sealed class SetUserActiveHandler(IAppDbContext db, ICurrentUser currentU
 internal sealed class SetUserActiveEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPut("/users/{id:guid}/active", (Guid id, SetUserActiveRequest request, SetUserActiveHandler handler, CancellationToken cancellationToken) =>
+        .MapPut("/members/{id:guid}/active", (Guid id, SetUserActiveRequest request, SetUserActiveHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new SetUserActiveCommand(id, request.IsActive), cancellationToken).ToHttp())
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Блокировка или разблокировка пользователя");
 }

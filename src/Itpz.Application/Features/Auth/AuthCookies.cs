@@ -5,7 +5,7 @@ namespace Itpz.Application.Features.Auth;
 
 /// <summary>
 /// Cookie сессии: HttpOnly (недоступны JavaScript), SameSite=Strict (не уходят с чужих сайтов).
-/// Токен обновления отправляется браузером только на /api/auth.
+/// Токен обновления отправляется браузером только на /api/session.
 /// </summary>
 public static class AuthCookies
 {
@@ -13,7 +13,7 @@ public static class AuthCookies
     public const string Refresh = "itpz_refresh";
 
     private const string AccessPath = "/api";
-    private const string RefreshPath = "/api/auth";
+    private const string RefreshPath = "/api/session";
 
     public static void Write(HttpResponse response, AuthSession session, AuthOptions options)
     {

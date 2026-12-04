@@ -66,7 +66,7 @@ public sealed class ChangePasswordHandler(
 internal sealed class ChangePasswordEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPut("/auth/password", async (ChangePasswordRequest request, ChangePasswordHandler handler, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
+        .MapPut("/profile/password", async (ChangePasswordRequest request, ChangePasswordHandler handler, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
         {
             var result = await handler.Handle(request, cancellationToken);
 
@@ -79,6 +79,6 @@ internal sealed class ChangePasswordEndpoint : IEndpoint
         })
         .Validate<ChangePasswordRequest>()
         .RequireAuthorization()
-        .WithTags("Вход")
+        .WithTags("Сессия")
         .WithSummary("Смена своего пароля");
 }

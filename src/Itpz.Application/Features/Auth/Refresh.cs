@@ -77,7 +77,7 @@ public sealed class RefreshHandler(
 internal sealed class RefreshEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPost("/auth/refresh", async (RefreshHandler handler, HttpRequest request, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
+        .MapPost("/session/renew", async (RefreshHandler handler, HttpRequest request, HttpResponse response, IOptions<AuthOptions> options, CancellationToken cancellationToken) =>
         {
             var result = await handler.Handle(new RefreshCommand(AuthCookies.ReadRefresh(request)), cancellationToken);
 
@@ -93,7 +93,7 @@ internal sealed class RefreshEndpoint : IEndpoint
             return result.Map(session => session.User).ToHttp();
         })
         .AllowAnonymous()
-        .WithTags("Вход")
+        .WithTags("Сессия")
         .WithSummary("Обновление сессии")
         .WithDescription("Берёт токен обновления из cookie, выдаёт новые cookie. 401 - нужно войти заново.");
 }

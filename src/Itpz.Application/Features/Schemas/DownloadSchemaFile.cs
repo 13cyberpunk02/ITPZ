@@ -41,10 +41,10 @@ public sealed class DownloadSchemaFileHandler(IAppDbContext db) : IQueryHandler<
 internal sealed class DownloadSchemaFileEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/schemas/{id:int}/{kind:regex(^(xsd|xsl)$)}", (int id, string kind, DownloadSchemaFileHandler handler, CancellationToken cancellationToken) =>
+        .MapGet("/formats/{id:int}/files/{kind:regex(^(xsd|xsl)$)}", (int id, string kind, DownloadSchemaFileHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new DownloadSchemaFileQuery(id, Enum.Parse<SchemaFileKind>(kind, ignoreCase: true)), cancellationToken).ToFile())
         .RequireAuthorization()
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Скачать XSD или XSL версии схемы")
         .WithDescription("kind: xsd или xsl.");
 }

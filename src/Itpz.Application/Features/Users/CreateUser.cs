@@ -69,10 +69,10 @@ public sealed class CreateUserHandler(IAppDbContext db, IPasswordHasher password
 internal sealed class CreateUserEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPost("/users", (CreateUserRequest request, CreateUserHandler handler, CancellationToken cancellationToken) =>
+        .MapPost("/members", (CreateUserRequest request, CreateUserHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(request, cancellationToken).ToHttp())
         .Validate<CreateUserRequest>()
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Создание пользователя");
 }

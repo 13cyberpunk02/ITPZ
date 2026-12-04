@@ -43,9 +43,9 @@ public sealed class ListSchemaVersionsHandler(IAppDbContext db) : IQueryHandler<
 internal sealed class ListSchemaVersionsEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/schemas", ([AsParameters] ListSchemaVersionsQuery query, ListSchemaVersionsHandler handler, CancellationToken cancellationToken) =>
+        .MapGet("/formats", ([AsParameters] ListSchemaVersionsQuery query, ListSchemaVersionsHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(query, cancellationToken).ToHttp())
         .RequireAuthorization()
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Версии схемы пояснительной записки");
 }

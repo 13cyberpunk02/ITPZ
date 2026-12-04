@@ -16,17 +16,17 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var admin = await factory.SignedInAsync();
 
-        var created = await admin.PostAsJsonAsync("/api/users", NewUser("Petrov"), Http.Json, Ct);
+        var created = await admin.PostAsJsonAsync("/api/members", NewUser("Petrov"), Http.Json, Ct);
         Assert.Equal(HttpStatusCode.OK, created.StatusCode);
         var user = await created.JsonAsync();
         Assert.Equal("petrov", user.GetProperty("login").GetString());
         Assert.Equal("Петров Пётр Петрович", user.GetProperty("fullName").GetString());
         var id = user.GetProperty("id").GetGuid();
 
-        var list = await (await admin.GetAsync("/api/users?search=петров", Ct)).JsonAsync();
+        var list = await (await admin.GetAsync("/api/members?search=петров", Ct)).JsonAsync();
         Assert.Contains(list.GetProperty("items").EnumerateArray(), item => item.GetProperty("id").GetGuid() == id);
 
-        var updated = await admin.PutAsJsonAsync($"/api/users/{id}", new { lastName = "Петров", firstName = "Павел", middleName = (string?)null, email = "", phone = "", role = "Admin" }, Http.Json, Ct);
+        var updated = await admin.PutAsJsonAsync($"/api/members/{id}", new { lastName = "Петров", firstName = "Павел", middleName = (string?)null, email = "", phone = "", role = "Admin" }, Http.Json, Ct);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
         var body = await updated.JsonAsync();
         Assert.Equal("Admin", body.GetProperty("role").GetString());
@@ -37,9 +37,9 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Duplicate_login_is_conflict()
     {
         var admin = await factory.SignedInAsync();
-        await admin.PostAsJsonAsync("/api/users", NewUser("twin"), Http.Json, Ct);
+        await admin.PostAsJsonAsync("/api/members", NewUser("twin"), Http.Json, Ct);
 
-        var duplicate = await admin.PostAsJsonAsync("/api/users", NewUser("TWIN"), Http.Json, Ct);
+        var duplicate = await admin.PostAsJsonAsync("/api/members", NewUser("TWIN"), Http.Json, Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
         Assert.Equal("Логин «twin» уже занят", (await duplicate.JsonAsync()).GetProperty("detail").GetString());
@@ -50,7 +50,7 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var admin = await factory.SignedInAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/users", new { login = "ab", password = "short", lastName = "", firstName = "Имя", email = "not-mail", role = "User" }, Http.Json, Ct);
+        var response = await admin.PostAsJsonAsync("/api/members", new { login = "ab", password = "short", lastName = "", firstName = "Имя", email = "not-mail", role = "User" }, Http.Json, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var errors = (await response.JsonAsync()).GetProperty("errors");
@@ -64,24 +64,24 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Regular_user_cannot_manage_users()
     {
         var admin = await factory.SignedInAsync();
-        await admin.PostAsJsonAsync("/api/users", NewUser("regular"), Http.Json, Ct);
+        await admin.PostAsJsonAsync("/api/members", NewUser("regular"), Http.Json, Ct);
         var user = await factory.SignedInAsync("regular", "Pass12345");
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/users", Ct)).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.Raw().GetAsync("/api/users", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync("/api/members", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.Raw().GetAsync("/api/members", Ct)).StatusCode);
     }
 
     [Fact]
     public async Task Blocking_user_ends_sessions_and_prevents_login()
     {
         var admin = await factory.SignedInAsync();
-        var id = (await (await admin.PostAsJsonAsync("/api/users", NewUser("blocked"), Http.Json, Ct)).JsonAsync()).GetProperty("id").GetGuid();
+        var id = (await (await admin.PostAsJsonAsync("/api/members", NewUser("blocked"), Http.Json, Ct)).JsonAsync()).GetProperty("id").GetGuid();
         var user = await factory.SignedInAsync("blocked", "Pass12345");
 
-        var blocked = await admin.PutAsJsonAsync($"/api/users/{id}/active", new { isActive = false }, Http.Json, Ct);
+        var blocked = await admin.PutAsJsonAsync($"/api/members/{id}/active", new { isActive = false }, Http.Json, Ct);
 
         Assert.Equal(HttpStatusCode.OK, blocked.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await user.PostAsync("/api/auth/refresh", null, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await user.PostAsync("/api/session/renew", null, Ct)).StatusCode);
         var login = await factory.Browser().LoginAsync("blocked", "Pass12345");
         Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
         Assert.Contains("заблокирована", (await login.JsonAsync()).GetProperty("detail").GetString());
@@ -91,11 +91,11 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     public async Task Admin_cannot_block_or_demote_self()
     {
         var admin = await factory.SignedInAsync();
-        var me = await (await admin.GetAsync("/api/auth/me", Ct)).JsonAsync();
+        var me = await (await admin.GetAsync("/api/session", Ct)).JsonAsync();
         var id = me.GetProperty("id").GetGuid();
 
-        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/users/{id}/active", new { isActive = false }, Http.Json, Ct)).StatusCode);
-        var demote = await admin.PutAsJsonAsync($"/api/users/{id}", new { lastName = "Администратор", firstName = "Системный", role = "User" }, Http.Json, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PutAsJsonAsync($"/api/members/{id}/active", new { isActive = false }, Http.Json, Ct)).StatusCode);
+        var demote = await admin.PutAsJsonAsync($"/api/members/{id}", new { lastName = "Администратор", firstName = "Системный", role = "User" }, Http.Json, Ct);
         Assert.Equal(HttpStatusCode.Conflict, demote.StatusCode);
     }
 
@@ -104,7 +104,7 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var admin = await factory.SignedInAsync();
 
-        var response = await admin.GetAsync($"/api/users/{Guid.NewGuid()}", Ct);
+        var response = await admin.GetAsync($"/api/members/{Guid.NewGuid()}", Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("Пользователь не найден", (await response.JsonAsync()).GetProperty("detail").GetString());
@@ -115,8 +115,8 @@ public sealed class UserTests(ApiFactory factory) : IClassFixture<ApiFactory>
     {
         var document = await factory.Raw().GetStringAsync("/openapi/v1.json", Ct);
 
-        Assert.Contains("/api/auth/login", document);
-        Assert.Contains("/api/users/{id}", document);
+        Assert.Contains("/api/session", document);
+        Assert.Contains("/api/members/{id}", document);
         Assert.Contains("\"409\"", document);
     }
 }

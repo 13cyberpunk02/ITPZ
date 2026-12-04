@@ -52,7 +52,7 @@ internal sealed class UploadSchemaVersionEndpoint : IEndpoint
     private const long MaxFileSize = 20 * 1024 * 1024;
 
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPost("/schemas", async (IFormFile xsd, IFormFile xsl, UploadSchemaVersionHandler handler, CancellationToken cancellationToken) =>
+        .MapPost("/formats", async (IFormFile xsd, IFormFile xsl, UploadSchemaVersionHandler handler, CancellationToken cancellationToken) =>
         {
             if ((CheckFile(xsd, "xsd", ".xsd") ?? CheckFile(xsl, "xsl", ".xsl")) is { } invalid)
             {
@@ -66,7 +66,7 @@ internal sealed class UploadSchemaVersionEndpoint : IEndpoint
         // Форма с файлами: защита от подделки запроса - cookie входа с SameSite=Strict не уходят с чужих сайтов.
         .DisableAntiforgery()
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Загрузка новой версии схемы")
         .WithDescription("multipart/form-data: xsd - схема, xsl - шаблон просмотра. Версия определяется по атрибуту SchemaVersion в XSD.");
 

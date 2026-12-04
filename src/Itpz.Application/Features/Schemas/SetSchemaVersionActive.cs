@@ -30,9 +30,9 @@ public sealed class SetSchemaVersionActiveHandler(IAppDbContext db) : ICommandHa
 internal sealed class SetSchemaVersionActiveEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPut("/schemas/{id:int}/active", (int id, SetSchemaVersionActiveRequest request, SetSchemaVersionActiveHandler handler, CancellationToken cancellationToken) =>
+        .MapPut("/formats/{id:int}/active", (int id, SetSchemaVersionActiveRequest request, SetSchemaVersionActiveHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new SetSchemaVersionActiveCommand(id, request.IsActive), cancellationToken).ToHttp())
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Схемы")
+        .WithTags("Форматы записки")
         .WithSummary("Включение или выключение версии схемы");
 }

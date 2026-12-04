@@ -46,9 +46,9 @@ public sealed class ListUsersHandler(IAppDbContext db) : IQueryHandler<ListUsers
 internal sealed class ListUsersEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapGet("/users", ([AsParameters] ListUsersQuery query, ListUsersHandler handler, CancellationToken cancellationToken) =>
+        .MapGet("/members", ([AsParameters] ListUsersQuery query, ListUsersHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(query, cancellationToken).ToHttp())
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Список пользователей");
 }

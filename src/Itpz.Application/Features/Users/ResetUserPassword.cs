@@ -49,10 +49,10 @@ public sealed class ResetUserPasswordHandler(IAppDbContext db, IPasswordHasher p
 internal sealed class ResetUserPasswordEndpoint : IEndpoint
 {
     public void Map(IEndpointRouteBuilder api) => api
-        .MapPut("/users/{id:guid}/password", (Guid id, ResetUserPasswordRequest request, ResetUserPasswordHandler handler, CancellationToken cancellationToken) =>
+        .MapPut("/members/{id:guid}/password", (Guid id, ResetUserPasswordRequest request, ResetUserPasswordHandler handler, CancellationToken cancellationToken) =>
             handler.Handle(new ResetUserPasswordCommand(id, request.NewPassword), cancellationToken).ToHttp())
         .Validate<ResetUserPasswordRequest>()
         .RequireAuthorization(Policies.Admin)
-        .WithTags("Пользователи")
+        .WithTags("Участники")
         .WithSummary("Новый пароль пользователя");
 }
