@@ -47,62 +47,10 @@ public sealed record SaveContentNodeCommand(Guid WorkspaceId, string? Path, Save
 /// Сохранение одного раздела. Конфликт определяется по отпечатку самого раздела, поэтому одновременная правка
 /// разных разделов одной записки не мешает: при гонке на уровне строки документ перечитывается и правка применяется заново.
 /// </summary>
-public sealed class SaveContentNodeHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats, CheckRunner checks, TimeProvider time)
-    : ICommandHandler<SaveContentNodeCommand, ContentNodeResponse, Error>
+public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<SaveContentNodeCommand, ContentNodeResponse, Error>
 {
-    private const int Attempts = 3;
-
-    public async Task<Result<ContentNodeResponse, Error>> Handle(SaveContentNodeCommand command, CancellationToken cancellationToken)
-    {
-        if ((await access.FindAsync(command.WorkspaceId, WorkspaceAccessLevel.Edit, cancellationToken, withNote: true)).Failed(out var project, out Result<ContentNodeResponse, Error> failure))
-        {
-            return failure;
-        }
-
-        var format = await formats.GetAsync(project.SchemaVersionId, cancellationToken)
-            ?? throw new InvalidOperationException($"Нет версии формата {project.SchemaVersionId}");
-
-        for (var attempt = 1; ; attempt++)
-        {
-            var document = NoteXml.Parse(project.Note.Content);
-            var applied = Apply(document, format, command);
-
-            if (applied.Failed(out var element, out Result<ContentNodeResponse, Error> invalid))
-            {
-                return invalid;
-            }
-
-            var now = time.GetUtcNow();
-            project.Note.Content = NoteXml.Serialize(document);
-            project.Note.UpdatedAt = now;
-            project.UpdatedAt = now;
-
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-
-                // Ошибки всегда соответствуют текущему содержимому: перепроверка после каждого сохранения (на 0,5 МБ схемы - миллисекунды).
-                await checks.RefreshAsync(project, document, format, cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
-
-                var path = NoteXml.PathOf(element);
-                var problems = await ContentProblems.UnderAsync(db, project.Id, path, cancellationToken);
-
-                return ContentNodeResponse.From(element, format.Find(path), canEdit: true, problems);
-            }
-            catch (DbUpdateConcurrencyException exception) when (attempt < Attempts)
-            {
-                foreach (var entry in exception.Entries)
-                {
-                    await entry.ReloadAsync(cancellationToken);
-                }
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                return ContentErrors.TooBusy;
-            }
-        }
-    }
+    public Task<Result<ContentNodeResponse, Error>> Handle(SaveContentNodeCommand command, CancellationToken cancellationToken) =>
+        writer.WriteAsync(command.WorkspaceId, (_, document, format) => Apply(document, format, command), cancellationToken);
 
     private static Result<XElement, Error> Apply(XDocument document, SchemaModel format, SaveContentNodeCommand command)
     {
