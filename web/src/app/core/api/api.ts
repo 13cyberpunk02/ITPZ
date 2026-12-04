@@ -1,7 +1,24 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { CreateWorkspace, Format, Paged, ProjectStatus, ProjectType, User, Workspace, WorkspaceFields, WorkspaceScope } from './models';
+import {
+  CheckReport,
+  ContentNode,
+  CreateWorkspace,
+  Format,
+  Paged,
+  ProjectFile,
+  ProjectStatus,
+  ProjectType,
+  SaveContent,
+  SchemaElement,
+  Signature,
+  UploadState,
+  User,
+  Workspace,
+  WorkspaceFields,
+  WorkspaceScope,
+} from './models';
 
 export interface WorkspaceFilter {
   readonly scope: WorkspaceScope;
@@ -92,5 +109,121 @@ export class FormatsApi {
 
   list(activeOnly: boolean): Promise<readonly Format[]> {
     return firstValueFrom(this.http.get<Format[]>('/api/formats', { params: params({ active: activeOnly || null }) }));
+  }
+}
+
+/** Записка: чтение и сохранение разделов. */
+@Service()
+export class NoteApi {
+  private readonly http = inject(HttpClient);
+
+  section(workspaceId: string, path: string | null): Promise<ContentNode> {
+    return firstValueFrom(this.http.get<ContentNode>(`/api/workspaces/${workspaceId}/content`, { params: params({ path }) }));
+  }
+
+  save(workspaceId: string, path: string, changes: SaveContent): Promise<ContentNode> {
+    return firstValueFrom(this.http.put<ContentNode>(`/api/workspaces/${workspaceId}/content`, changes, { params: params({ path }) }));
+  }
+
+  attachFile(workspaceId: string, path: string, fingerprint: string, fileId: string): Promise<ContentNode> {
+    return firstValueFrom(this.http.put<ContentNode>(`/api/workspaces/${workspaceId}/content/file`, { fingerprint, fileId }, { params: params({ path }) }));
+  }
+
+  xmlUrl(workspaceId: string): string {
+    return `/api/workspaces/${workspaceId}/content/xml`;
+  }
+
+  previewUrl(workspaceId: string): string {
+    return `/api/workspaces/${workspaceId}/preview`;
+  }
+
+  packageUrl(workspaceId: string, all = false): string {
+    return `/api/workspaces/${workspaceId}/package${all ? '?all=true' : ''}`;
+  }
+}
+
+/** Описание формата из схемы. Ответы не меняются, поэтому кэшируются на всё время работы. */
+@Service()
+export class SchemaApi {
+  private readonly http = inject(HttpClient);
+  private readonly cache = new Map<string, Promise<SchemaElement>>();
+
+  /** path - адрес раздела записки (индексы допускаются: /A[1]/B[2]). */
+  element(formatId: number, path: string | null): Promise<SchemaElement> {
+    const key = `${formatId}:${schemaPath(path)}`;
+    let pending = this.cache.get(key);
+
+    if (!pending) {
+      pending = firstValueFrom(this.http.get<SchemaElement>(`/api/formats/${formatId}/tree`, { params: params({ path: schemaPath(path) }) }));
+      pending.catch(() => this.cache.delete(key));
+      this.cache.set(key, pending);
+    }
+
+    return pending;
+  }
+}
+
+/** Адрес в схеме: без индексов и ведущей косой черты. */
+export function schemaPath(path: string | null): string {
+  return (path ?? '').replace(/\[\d+\]/g, '').replace(/^\/+/, '');
+}
+
+/** Проверка записки. */
+@Service()
+export class ChecksApi {
+  private readonly http = inject(HttpClient);
+
+  last(workspaceId: string): Promise<CheckReport> {
+    return firstValueFrom(this.http.get<CheckReport>(`/api/workspaces/${workspaceId}/checks`));
+  }
+
+  run(workspaceId: string): Promise<CheckReport> {
+    return firstValueFrom(this.http.post<CheckReport>(`/api/workspaces/${workspaceId}/checks`, null));
+  }
+}
+
+/** Файлы проекта. */
+@Service()
+export class FilesApi {
+  private readonly http = inject(HttpClient);
+
+  list(workspaceId: string): Promise<readonly ProjectFile[]> {
+    return firstValueFrom(this.http.get<ProjectFile[]>(`/api/workspaces/${workspaceId}/files`));
+  }
+
+  start(workspaceId: string, name: string, folder: string, size: number): Promise<UploadState> {
+    return firstValueFrom(this.http.post<UploadState>(`/api/workspaces/${workspaceId}/files`, { name, folder, size }));
+  }
+
+  part(workspaceId: string, fileId: string, number: number, content: Blob): Promise<unknown> {
+    return firstValueFrom(
+      this.http.put(`/api/workspaces/${workspaceId}/files/${fileId}/parts/${number}`, content, { headers: { 'Content-Type': 'application/octet-stream' } }),
+    );
+  }
+
+  complete(workspaceId: string, fileId: string): Promise<ProjectFile> {
+    return firstValueFrom(this.http.post<ProjectFile>(`/api/workspaces/${workspaceId}/files/${fileId}/complete`, null));
+  }
+
+  remove(workspaceId: string, fileId: string): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/workspaces/${workspaceId}/files/${fileId}`));
+  }
+
+  addSignature(workspaceId: string, fileId: string, signature: File): Promise<Signature> {
+    const form = new FormData();
+    form.append('signature', signature, signature.name);
+    return firstValueFrom(this.http.post<Signature>(`/api/workspaces/${workspaceId}/files/${fileId}/signatures`, form));
+  }
+
+  removeSignature(workspaceId: string, fileId: string, signatureId: string): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/workspaces/${workspaceId}/files/${fileId}/signatures/${signatureId}`));
+  }
+
+  downloadUrl(workspaceId: string, fileId: string): string {
+    return `/api/workspaces/${workspaceId}/files/${fileId}/content`;
+  }
+
+  signatureUrl(workspaceId: string, fileId: string, signatureId: string): string {
+    return `/api/workspaces/${workspaceId}/files/${fileId}/signatures/${signatureId}`;
   }
 }

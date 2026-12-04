@@ -1,0 +1,180 @@
+<tui-loader [loading]="loading() || saving()" [overlay]="true" class="loader">
+  @if (loadError(); as error) {
+    <div class="message">
+      <tui-icon icon="@tui.circle-alert" />
+      <p>{{ error }}</p>
+      <button tuiButton type="button" appearance="secondary" size="s" (click)="navigate(null)">К общим сведениям</button>
+    </div>
+  } @else if (loaded(); as data) {
+    @if (crumbs().length > 1) {
+    <nav class="crumbs" aria-label="Положение в записке">
+      @for (crumb of crumbs(); track crumb.path; let last = $last) {
+        @if (last) {
+          <span aria-current="page">{{ crumb.label }}</span>
+        } @else {
+          <button type="button" class="crumb" (click)="navigate(crumb.path)">{{ crumb.label }}</button>
+          <tui-icon icon="@tui.chevron-right" class="crumb-sep" />
+        }
+      }
+    </nav>
+    }
+
+    <header tuiHeader class="head">
+      <hgroup tuiTitle>
+        <h2>{{ title() }}</h2>
+        @if (data.schema.annotation && data.schema.annotation !== data.schema.label) {
+          <p tuiSubtitle>{{ data.schema.annotation }}</p>
+        }
+      </hgroup>
+    </header>
+
+    @if (conflict()) {
+      <div class="notice notice_warning" role="alert">
+        <tui-icon icon="@tui.users" />
+        <div>
+          <strong>Раздел только что изменил другой пользователь.</strong>
+          Загрузите актуальную версию; ваши несохранённые правки в этом разделе будут потеряны.
+        </div>
+        <button tuiButton type="button" size="s" appearance="secondary" (click)="reload()">Загрузить</button>
+      </div>
+    }
+
+    @if (problems().general.length > 0) {
+      <section class="notice notice_negative" aria-label="Ошибки раздела">
+        <tui-icon icon="@tui.circle-alert" />
+        <div>
+          <strong>{{ problems().general.length | plural: 'ошибка' : 'ошибки' : 'ошибок' }} в этом разделе</strong>
+          <ul>
+            @for (message of problems().general; track $index) {
+              <li>{{ message }}</li>
+            }
+          </ul>
+        </div>
+      </section>
+    }
+
+    @if (!canEdit()) {
+      <p class="readonly-note"><tui-icon icon="@tui.lock" /> Только просмотр</p>
+    }
+
+    <div class="blocks">
+      <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: parts().main }" />
+    </div>
+
+    @if (parts().extra.length > 0) {
+      <details class="extra" [open]="extraOpen() || extraFilled()" (toggle)="extraOpen.set($any($event.target).open)">
+        <summary>Дополнительно <span class="extra__hint">служебные сведения, обычно не заполняются</span></summary>
+        <div class="blocks">
+          <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: parts().extra }" />
+        </div>
+      </details>
+    }
+
+    <ng-template #blocksTpl let-blocks>
+      @for (block of blocks; track $index) {
+        @switch (block.kind) {
+          @case ('field') {
+            <app-note-field
+              [field]="block.field"
+              [values]="values(block.field.key)"
+              (valuesChange)="setValues(block.field.key, $event)"
+              [readonly]="!canEdit()"
+              [showErrors]="showErrors()"
+              [serverErrors]="problems().byField.get(block.field.key) ?? []"
+            />
+          }
+          @case ('sections') {
+            @let element = block.element;
+            <section class="group" [attr.data-group]="element.name" [class.group_invalid]="problems().byGroup.has(element.name)" [attr.aria-label]="element.label">
+              <div class="group__head">
+                <h3>{{ element.label }}</h3>
+                @if (element.minOccurs > 0) {
+                  <span class="required" title="Обязательный раздел">обязательно</span>
+                }
+              </div>
+              @if (element.annotation && element.annotation !== element.label) {
+                <p class="group__note">{{ element.annotation }}</p>
+              }
+
+              @if (entries(element.name).length > 0) {
+                <ul class="entries">
+                  @for (entry of entries(element.name); track entry.keep ?? $index) {
+                    @let caption = this.caption(element, entry);
+                    <li class="entry">
+                      <button type="button" class="entry__open" [disabled]="!entry.keep" (click)="navigate(entry.keep)">
+                        <tui-icon icon="@tui.file-text" class="entry__icon" />
+                        <span class="entry__text">
+                          <span class="entry__label">{{ caption.label }}</span>
+                          <span class="entry__title">{{ caption.title || 'Не заполнен' }}</span>
+                        </span>
+                        @if (entry.problemCount > 0) {
+                          <span tuiBadge appearance="negative" size="s">{{ entry.problemCount }}</span>
+                        }
+                        <tui-icon icon="@tui.chevron-right" class="entry__chevron" />
+                      </button>
+                      @if (canEdit() && canRemove(element)) {
+                        <button tuiIconButton type="button" appearance="flat" size="s" iconStart="@tui.trash-2" (click)="remove(element, entry)">
+                          Удалить {{ caption.label }}
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              } @else {
+                <p class="group__empty">Пока не добавлено</p>
+              }
+              @if (problems().byGroup.get(element.name); as problem) {
+                <p class="group__error" role="alert"><tui-icon icon="@tui.circle-alert" />{{ problem }}</p>
+              }
+
+              @if (canEdit() && canAdd(element)) {
+                <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.plus" class="group__add" (click)="add(element)">
+                  Добавить
+                </button>
+              }
+            </section>
+          }
+          @case ('choice') {
+            <fieldset class="choice" [attr.data-group]="block.key" [class.choice_invalid]="problems().byGroup.has(block.key)">
+              <legend>
+                Выберите вариант
+                @if (block.required) {
+                  <span class="required">обязательно</span>
+                }
+              </legend>
+              @if (canEdit()) {
+                <div class="choice__options" role="radiogroup" [attr.aria-label]="'Вариант'">
+                  @for (option of block.options; track $index; let i = $index) {
+                    <label class="choice__option" [class.choice__option_active]="selected(block.key) === i">
+                      <input tuiRadio type="radio" size="s" [name]="'choice-' + block.key" [value]="i" [ngModel]="selected(block.key)" (ngModelChange)="choose(block, $event)" />
+                      <span>{{ option.label }}</span>
+                    </label>
+                  }
+                </div>
+              } @else if (selected(block.key) < 0) {
+                <p class="group__empty">Не выбран</p>
+              }
+              @if (problems().byGroup.get(block.key); as problem) {
+                <p class="group__error" role="alert"><tui-icon icon="@tui.circle-alert" />{{ problem }}</p>
+              }
+              @if (block.options[selected(block.key)]; as option) {
+                <div class="blocks">
+                  <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: option.blocks }" />
+                </div>
+              }
+            </fieldset>
+          }
+        }
+      }
+    </ng-template>
+  }
+</tui-loader>
+
+@if (dirty() && canEdit()) {
+  <div class="savebar" role="region" aria-label="Несохранённые изменения">
+    <span class="savebar__text"><tui-icon icon="@tui.pencil" /> Есть несохранённые изменения</span>
+    <span class="savebar__keys">Ctrl+S</span>
+    <button tuiButton type="button" appearance="flat" size="m" (click)="revert()">Отменить</button>
+    <button tuiButton type="button" size="m" [loading]="saving()" (click)="save()">Сохранить</button>
+  </div>
+}

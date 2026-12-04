@@ -1,0 +1,72 @@
+:host {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.head {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.label {
+  font-weight: 500;
+}
+
+.required {
+  margin-left: 0.125rem;
+  color: var(--tui-text-negative);
+}
+
+.annotation {
+  color: var(--tui-text-secondary);
+  font: var(--tui-typography-body-s);
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.control {
+  display: grid;
+  flex: 1;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.remove {
+  margin-top: 0.5rem;
+}
+
+.readonly {
+  margin: 0;
+  padding: 0.5rem 0;
+  white-space: pre-wrap;
+}
+
+.error,
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font: var(--tui-typography-body-s);
+}
+
+.error {
+  color: var(--tui-text-negative);
+
+  tui-icon {
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.hint {
+  color: var(--tui-text-tertiary);
+}
+
+.add {
+  justify-self: start;
+}

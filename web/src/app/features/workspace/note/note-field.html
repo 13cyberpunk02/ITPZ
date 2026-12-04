@@ -1,0 +1,77 @@
+@let f = field();
+<div class="head">
+  <span class="label" [id]="id(0) + '-label'">
+    {{ f.label }}
+    @if (f.required && !readonly()) {
+      <span class="required" aria-hidden="true">*</span>
+    }
+  </span>
+  @if (f.annotation) {
+    <span class="annotation">{{ f.annotation }}</span>
+  }
+</div>
+
+@for (value of values(); track $index; let i = $index) {
+  <div class="row">
+    <div class="control">
+      @switch (readonly() ? 'readonly' : kind()) {
+        @case ('readonly') {
+          <p class="readonly" [attr.aria-labelledby]="id(0) + '-label'">{{ (kind() === 'select' || kind() === 'combo' || kind() === 'boolean' ? stringify()(value) : value) || '-' }}</p>
+        }
+        @case ('fixed') {
+          <tui-textfield>
+            <input tuiInput [id]="id(i)" [value]="f.fixed" [readOnly]="true" [attr.aria-labelledby]="id(0) + '-label'" />
+          </tui-textfield>
+        }
+        @case ('select') {
+          <tui-textfield tuiChevron [stringify]="stringify()" [tuiTextfieldCleaner]="!f.required">
+            <input tuiSelect [id]="id(i)" [ngModel]="value || null" (ngModelChange)="set(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" placeholder="Выберите" />
+            <tui-data-list-wrapper *tuiDropdown [items]="options()" />
+          </tui-textfield>
+        }
+        @case ('boolean') {
+          <tui-textfield tuiChevron [stringify]="stringify()" [tuiTextfieldCleaner]="!f.required">
+            <input tuiSelect [id]="id(i)" [ngModel]="value || null" (ngModelChange)="set(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" placeholder="Да или нет" />
+            <tui-data-list-wrapper *tuiDropdown [items]="options()" />
+          </tui-textfield>
+        }
+        @case ('combo') {
+          <tui-textfield tuiChevron [stringify]="stringify()" [tuiTextfieldCleaner]="!f.required">
+            <input tuiComboBox [id]="id(i)" [ngModel]="value || null" (ngModelChange)="set(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" placeholder="Начните вводить код или название" />
+            <tui-data-list-wrapper *tuiDropdown [items]="options() | tuiFilterByInput" emptyContent="Ничего не найдено" />
+          </tui-textfield>
+        }
+        @case ('date') {
+          <tui-textfield>
+            <input tuiInputDate [id]="id(i)" [ngModel]="day(value)" (ngModelChange)="setDay(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" />
+            <tui-calendar *tuiDropdown />
+          </tui-textfield>
+        }
+        @case ('text') {
+          <tui-textfield>
+            <textarea tuiTextarea [id]="id(i)" [min]="1" [max]="10" [ngModel]="value" (ngModelChange)="set(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]"></textarea>
+          </tui-textfield>
+        }
+        @default {
+          <tui-textfield>
+            <input tuiInput [id]="id(i)" [attr.inputmode]="inputMode()" [ngModel]="value" (ngModelChange)="set(i, $event)" (blur)="blur(i)" [attr.aria-labelledby]="id(0) + '-label'" [invalid]="!!errors()[i]" autocomplete="off" />
+          </tui-textfield>
+        }
+      }
+
+      @if (errors()[i]; as error) {
+        <p class="error" role="alert"><tui-icon icon="@tui.circle-alert" />{{ error }}</p>
+      } @else if (i === 0 && hint() && !readonly() && kind() === 'input') {
+        <p class="hint">{{ hint() }}</p>
+      }
+    </div>
+
+    @if (multiple() && !readonly() && (values().length > 1 || value !== '')) {
+      <button tuiIconButton type="button" appearance="flat" size="s" iconStart="@tui.x" class="remove" (click)="remove(i)">Убрать значение</button>
+    }
+  </div>
+}
+
+@if (multiple() && canAdd() && !readonly()) {
+  <button tuiButton type="button" appearance="flat" size="xs" iconStart="@tui.plus" class="add" (click)="add()">Ещё значение</button>
+}

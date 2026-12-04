@@ -1,0 +1,120 @@
+<div class="page page_wide">
+  @if (workspace(); as project) {
+    <a routerLink="/projects" class="back"><tui-icon icon="@tui.arrow-left" /> Проекты</a>
+
+    <header tuiHeader class="head">
+      <hgroup tuiTitle>
+        <h1>{{ project.name }}</h1>
+        <p tuiSubtitle class="meta">
+          @if (project.code) {
+            <span class="code">{{ project.code }}</span>
+          }
+          <span>{{ types[project.type] }}</span>
+          <span>формат {{ project.format.version }}</span>
+          @switch (project.status) {
+            @case ('Done') { <span tuiChip size="xxs" appearance="positive">Завершён</span> }
+            @case ('Template') { <span tuiChip size="xxs" appearance="info">Шаблон</span> }
+          }
+          @if (!project.canEdit) {
+            <span tuiChip size="xxs" appearance="neutral"><tui-icon icon="@tui.lock" /> Только просмотр</span>
+          }
+        </p>
+      </hgroup>
+
+      <div class="actions">
+        <button tuiButton type="button" size="m" iconStart="@tui.shield-check" [loading]="checking()" (click)="check(project)">Проверить</button>
+        <a tuiButton appearance="secondary" size="m" iconStart="@tui.eye" target="_blank" rel="noopener" [href]="previewUrl(project.id)">Просмотр</a>
+        <button
+          tuiButton
+          type="button"
+          appearance="secondary"
+          size="m"
+          iconStart="@tui.download"
+          tuiChevron
+          [tuiDropdown]="downloads"
+          [(tuiDropdownOpen)]="downloadOpen"
+        >
+          Скачать
+        </button>
+        <ng-template #downloads>
+          <tui-data-list role="menu" class="menu">
+            <a tuiOption role="menuitem" iconStart="@tui.package" [href]="packageUrl(project.id, false)" (click)="downloadOpen.set(false)">
+              <span tuiTitle>
+                Архив для сдачи
+                <span tuiSubtitle>Записка и файлы, указанные в ней, с подписями</span>
+              </span>
+            </a>
+            <a tuiOption role="menuitem" iconStart="@tui.archive" [href]="packageUrl(project.id, true)" (click)="downloadOpen.set(false)">
+              <span tuiTitle>
+                Архив со всеми файлами
+                <span tuiSubtitle>Включая файлы, не указанные в записке</span>
+              </span>
+            </a>
+            <a tuiOption role="menuitem" iconStart="@tui.file-code" [href]="xmlUrl(project.id)" (click)="downloadOpen.set(false)">
+              <span tuiTitle>
+                XML записки
+                <span tuiSubtitle>Только файл записки</span>
+              </span>
+            </a>
+          </tui-data-list>
+        </ng-template>
+
+        @if (project.canManage) {
+          <button tuiIconButton type="button" appearance="secondary" size="m" iconStart="@tui.ellipsis-vertical" [tuiDropdown]="more" [(tuiDropdownOpen)]="menuOpen">
+            Ещё
+          </button>
+          <ng-template #more>
+            <tui-data-list role="menu">
+              <button tuiOption type="button" role="menuitem" iconStart="@tui.pencil" (click)="edit(project)">Изменить сведения</button>
+              @switch (project.status) {
+                @case ('Draft') {
+                  <button tuiOption type="button" role="menuitem" iconStart="@tui.circle-check" (click)="stage(project, 'Done')">Завершить проект</button>
+                  <button tuiOption type="button" role="menuitem" iconStart="@tui.layout-template" (click)="stage(project, 'Template')">Сделать шаблоном</button>
+                }
+                @case ('Template') {
+                  <button tuiOption type="button" role="menuitem" iconStart="@tui.undo-2" (click)="stage(project, 'Draft')">Сделать обычным проектом</button>
+                }
+                @case ('Done') {
+                  @if (isAdmin()) {
+                    <button tuiOption type="button" role="menuitem" iconStart="@tui.undo-2" (click)="stage(project, 'Draft')">Вернуть в работу</button>
+                  }
+                }
+              }
+              <button tuiOption type="button" role="menuitem" iconStart="@tui.trash-2" (click)="trash(project)">В корзину</button>
+            </tui-data-list>
+          </ng-template>
+        }
+      </div>
+    </header>
+
+    <tui-tabs class="tabs" [activeItemIndex]="-1">
+      <a tuiTab [routerLink]="['/projects', project.id]" routerLinkActive [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' }" iconStart="@tui.file-text">Записка</a>
+      <a tuiTab [routerLink]="['/projects', project.id, 'files']" routerLinkActive iconStart="@tui.paperclip">Файлы</a>
+      <a tuiTab [routerLink]="['/projects', project.id, 'checks']" routerLinkActive iconStart="@tui.shield-check">
+        Проверка
+        @if (project.validatedAt && project.errorCount > 0) {
+          <span tuiBadge appearance="negative" size="s" class="tab-badge">{{ project.errorCount }}</span>
+        } @else if (project.validatedAt) {
+          <tui-icon icon="@tui.circle-check" class="tab-ok" />
+        }
+      </a>
+    </tui-tabs>
+
+    <router-outlet />
+  } @else if (notFound()) {
+    <div class="missing">
+      <tui-icon icon="@tui.folder-x" class="missing__icon" />
+      <h1>Проект не найден</h1>
+      <p>Возможно, он удалён или у вас нет к нему доступа.</p>
+      <a tuiButton routerLink="/projects" size="m">К списку проектов</a>
+    </div>
+  } @else if (store.workspace.error()) {
+    <div class="missing">
+      <tui-icon icon="@tui.cloud-off" class="missing__icon" />
+      <h1>Не удалось открыть проект</h1>
+      <button tuiButton type="button" size="m" (click)="store.workspace.reload()">Повторить</button>
+    </div>
+  } @else {
+    <tui-loader size="l" class="pending" />
+  }
+</div>

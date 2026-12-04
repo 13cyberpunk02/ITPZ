@@ -1,0 +1,438 @@
+import { NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, computed, DestroyRef, ElementRef, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { TuiButton, TuiDialogService, TuiIcon, TuiLoader, TuiNotificationService, TuiRadio, TuiTitle } from '@taiga-ui/core';
+import { TUI_CONFIRM, TuiBadge, TuiButtonLoading, TuiConfirmData } from '@taiga-ui/kit';
+import { TuiHeader } from '@taiga-ui/layout';
+import { firstValueFrom } from 'rxjs';
+import { NoteApi, SchemaApi } from '../../../core/api/api';
+import { ChildElement, ContentNode, SchemaElement } from '../../../core/api/models';
+import { toProblem } from '../../../core/api/problem';
+import { PluralPipe } from '../../../shared/text';
+import { WorkspaceStore } from '../workspace.store';
+import { NoteField } from './note-field';
+import {
+  Block,
+  buildBlocks,
+  findChild,
+  initialState,
+  problemTarget,
+  ROOT_LABEL,
+  sameState,
+  sectionCaption,
+  SectionEntry,
+  SectionState,
+  toChanges,
+  visible,
+} from './section-model';
+
+interface Loaded {
+  readonly node: ContentNode;
+  readonly schema: SchemaElement;
+  readonly blocks: readonly Block[];
+}
+
+interface Crumb {
+  readonly path: string;
+  readonly label: string;
+}
+
+/** Форма одного раздела записки. Изменения полей сохраняются кнопкой (или Ctrl+S), изменения состава - сразу. */
+@Component({
+  selector: 'app-section-editor',
+  imports: [FormsModule, NgTemplateOutlet, NoteField, PluralPipe, TuiBadge, TuiButton, TuiButtonLoading, TuiHeader, TuiIcon, TuiLoader, TuiRadio, TuiTitle],
+  templateUrl: './section-editor.html',
+  styleUrl: './section-editor.scss',
+  host: { '(document:keydown)': 'shortcut($event)' },
+})
+export class SectionEditor {
+  private readonly note = inject(NoteApi);
+  private readonly schemas = inject(SchemaApi);
+  private readonly store = inject(WorkspaceStore);
+  private readonly dialogs = inject(TuiDialogService);
+  private readonly notifications = inject(TuiNotificationService);
+  private readonly host = inject(ElementRef);
+
+  readonly path = input<string | null>(null);
+  /** Адрес ошибки: после загрузки раздела к ней прокручивается форма. */
+  readonly focus = input<string | null>(null);
+  readonly open = output<string | null>();
+
+  protected readonly loaded = signal<Loaded | null>(null);
+  protected readonly loading = signal(true);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly conflict = signal(false);
+  protected readonly showErrors = signal(false);
+  protected readonly crumbs = signal<readonly Crumb[]>([]);
+
+  private readonly initial = signal<SectionState | null>(null);
+  protected readonly state = signal<SectionState | null>(null);
+
+  protected readonly canEdit = computed(() => this.store.canEdit() && (this.loaded()?.node.canEdit ?? false));
+  protected readonly dirty = computed(() => {
+    const state = this.state();
+    const initial = this.initial();
+    return !!state && !!initial && !sameState(state, initial);
+  });
+
+  protected readonly title = computed(() => {
+    const loaded = this.loaded();
+    if (!loaded) return '';
+    return this.crumbs().at(-1)?.label ?? loaded.schema.label;
+  });
+
+  /** Ошибки проверки: по полям и общие для раздела. */
+  protected readonly problems = computed(() => {
+    const loaded = this.loaded();
+    const byField = new Map<string, (string | null)[]>();
+    const general: string[] = [];
+    /** Куда прокручивать для каждой ошибки: ключ «адрес|текст» → селектор места в форме. */
+    const places = new Map<string, string>();
+    if (!loaded) return { byField, byGroup: new Map<string, string>(), general, places };
+
+    const labels = new Map<string, string>();
+    const groups = new Map<string, string>();
+    const choices: { key: string; labels: string[] }[] = [];
+    const collect = (blocks: readonly Block[]): void => {
+      for (const block of blocks) {
+        if (block.kind === 'field') labels.set(`Не заполнено «${block.field.label}»`, block.field.key);
+        if (block.kind === 'sections') groups.set(block.element.label, block.element.name);
+        if (block.kind === 'choice') {
+          choices.push({ key: block.key, labels: block.options.map((option) => option.label) });
+          block.options.forEach((option) => collect(option.blocks));
+        }
+      }
+    };
+    collect(loaded.blocks);
+    const fieldKeys = new Set(labels.values());
+    for (const block of loaded.blocks) if (block.kind === 'field') fieldKeys.add(block.field.key);
+    const byGroup = new Map<string, string>();
+    const field = (key: string): string => `app-note-field[data-field="${CSS.escape(key)}"]`;
+    const group = (key: string): string => `[data-group="${CSS.escape(key)}"]`;
+
+    for (const problem of loaded.node.problems) {
+      const target = problemTarget(loaded.node.path, problem.path) ?? (problem.path === loaded.node.path && labels.has(problem.message) ? { key: labels.get(problem.message)!, index: 0 } : null);
+
+      const place = `${problem.path}|${problem.message}`;
+
+      if (target && fieldKeys.has(target.key)) {
+        const list = byField.get(target.key) ?? [];
+        list[target.index] = target.key === labels.get(problem.message) ? 'Заполните поле' : stripLabel(problem.message);
+        byField.set(target.key, list);
+        places.set(place, field(target.key));
+      } else if (problem.path === loaded.node.path && groupProblem(problem.message, groups)) {
+        const [name, text] = groupProblem(problem.message, groups)!;
+        byGroup.set(name, text);
+        places.set(place, group(name));
+      } else if (problem.path === loaded.node.path && problem.message.startsWith('Нужно заполнить одно из:')) {
+        const choice = choices.find((candidate) => candidate.labels.some((label) => problem.message.includes(`«${label}»`)));
+        if (choice) {
+          byGroup.set(choice.key, 'Выберите один из вариантов');
+          places.set(place, group(choice.key));
+        } else {
+          general.push(problem.message);
+        }
+      } else {
+        general.push(problem.message);
+      }
+    }
+
+    return { byField, byGroup, general, places };
+  });
+
+  /** Основное содержимое и редко нужные атрибуты (необязательные - в свёрнутом блоке «Дополнительно»). */
+  protected readonly parts = computed(() => {
+    const blocks = this.loaded()?.blocks ?? [];
+    const extra = blocks.filter((block) => block.kind === 'field' && block.field.key.startsWith('@') && !block.field.required);
+    return { main: blocks.filter((block) => !extra.includes(block)), extra };
+  });
+
+  protected readonly extraOpen = signal(false);
+
+  /** Заполнено ли что-то в дополнительных полях - тогда блок раскрыт. */
+  protected readonly extraFilled = computed(() => this.parts().extra.some((block) => block.kind === 'field' && this.values(block.field.key).some((value) => value.trim() !== '')));
+
+  private requested: string | null | undefined;
+
+  constructor() {
+    effect(() => {
+      const path = this.path();
+      const formatId = this.store.formatId();
+      if (formatId !== null) {
+        untracked(() => void this.show(path, formatId));
+      }
+    });
+
+    effect(() => {
+      const focus = this.focus();
+      const node = untracked(() => this.loaded()?.node);
+      if (focus && node && untracked(() => this.path()) === this.requested) this.reveal(focus);
+    });
+
+    const beforeUnload = (event: BeforeUnloadEvent): void => {
+      if (this.dirty()) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('beforeunload', beforeUnload));
+  }
+
+  /** Сохранить несохранённое (перед переходом в другой раздел). */
+  async flush(): Promise<boolean> {
+    return this.dirty() ? this.save() : true;
+  }
+
+  private async show(path: string | null, formatId: number): Promise<void> {
+    const workspaceId = this.store.id();
+    if (!workspaceId || this.requested === path) return;
+
+    // Несохранённые правки предыдущего раздела не теряются при переходе.
+    if (this.dirty()) await this.save();
+
+    this.requested = path;
+    this.loading.set(true);
+    this.loadError.set(null);
+    this.conflict.set(false);
+    this.showErrors.set(false);
+
+    try {
+      const node = await this.note.section(workspaceId, path);
+      const schema = await this.schemas.element(formatId, node.path);
+      if (this.requested !== path) return;
+
+      this.apply(node, schema);
+      void this.buildCrumbs(formatId, node.path);
+      this.reveal(untracked(() => this.focus()));
+    } catch (error) {
+      if (this.requested !== path) return;
+      const problem = toProblem(error);
+      this.loaded.set(null);
+      this.loadError.set(problem.status === 404 ? 'Раздел не найден: возможно, его удалили. Откройте раздел из оглавления.' : problem.message);
+    } finally {
+      if (this.requested === path) this.loading.set(false);
+    }
+  }
+
+  /** Прокрутить к полю с ошибкой (или к первой ошибке раздела) и поставить в него курсор. */
+  private reveal(focus: string | null): void {
+    if (!focus) return;
+    this.showErrors.set(true);
+    const selector = this.problems().places.get(focus);
+
+    setTimeout(() => {
+      const host = this.host.nativeElement as HTMLElement;
+      const element = (selector && host.querySelector<HTMLElement>(selector)) || host.querySelector<HTMLElement>('.notice_negative, .group_invalid, .choice_invalid');
+      if (!element) return;
+      if (element.closest('details') && !(element.closest('details') as HTMLDetailsElement).open) (element.closest('details') as HTMLDetailsElement).open = true;
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
+    }, 50);
+  }
+
+  private apply(node: ContentNode, schema: SchemaElement): void {
+    const blocks = buildBlocks(schema);
+    const state = initialState(blocks, node);
+    this.loaded.set({ node, schema, blocks });
+    this.initial.set(state);
+    this.state.set(state);
+  }
+
+  private async buildCrumbs(formatId: number, path: string): Promise<void> {
+    const steps = path.split('/').filter(Boolean);
+    const crumbs: Crumb[] = [];
+
+    for (let i = 0; i < steps.length; i++) {
+      const current = '/' + steps.slice(0, i + 1).join('/');
+      if (i === 0) {
+        crumbs.push({ path: current, label: ROOT_LABEL });
+        continue;
+      }
+      const parent = await this.schemas.element(formatId, '/' + steps.slice(0, i).join('/'));
+      const name = steps[i].replace(/\[\d+\]$/, '');
+      crumbs.push({ path: current, label: sectionCaption(findChild(parent, name), { name, path: current, title: null }).label });
+    }
+
+    if (this.loaded()?.node.path === path) this.crumbs.set(crumbs);
+  }
+
+  protected child(name: string): ChildElement | null {
+    const loaded = this.loaded();
+    return loaded ? findChild(loaded.schema, name) : null;
+  }
+
+  protected values(key: string): readonly string[] {
+    return this.state()?.values[key] ?? [''];
+  }
+
+  protected setValues(key: string, values: readonly string[]): void {
+    this.state.update((state) => (state ? { ...state, values: { ...state.values, [key]: values } } : state));
+  }
+
+  protected entries(name: string): readonly SectionEntry[] {
+    return this.state()?.sections[name] ?? [];
+  }
+
+  protected caption(element: ChildElement, entry: SectionEntry): { label: string; title: string | null } {
+    return sectionCaption(element, { name: entry.name, path: entry.keep ?? '', title: entry.title });
+  }
+
+  protected canAdd(element: ChildElement): boolean {
+    return element.maxOccurs === null || this.entries(element.name).length < element.maxOccurs;
+  }
+
+  protected canRemove(element: ChildElement): boolean {
+    return this.entries(element.name).length > element.minOccurs || element.minOccurs === 0;
+  }
+
+  protected selected(key: string): number {
+    return this.state()?.choices[key] ?? -1;
+  }
+
+  /** Добавить вложенный раздел: сохраняется сразу и открывается для заполнения. */
+  protected async add(element: ChildElement): Promise<void> {
+    const before = this.entries(element.name).length;
+    this.state.update((state) =>
+      state ? { ...state, sections: { ...state.sections, [element.name]: [...(state.sections[element.name] ?? []), { name: element.name, keep: null, title: null, problemCount: 0 }] } } : state,
+    );
+
+    if (await this.save()) {
+      const created = this.entries(element.name)[before];
+      if (created?.keep) this.open.emit(created.keep);
+    }
+  }
+
+  protected async remove(element: ChildElement, entry: SectionEntry): Promise<void> {
+    const caption = this.caption(element, entry);
+    const confirmed = await this.confirm(
+      `Удалить «${caption.label}»?`,
+      caption.title ? `Раздел «${caption.title}» и всё, что в нём заполнено, будут удалены.` : 'Раздел и всё, что в нём заполнено, будут удалены.',
+      'Удалить',
+    );
+    if (!confirmed) return;
+
+    this.state.update((state) =>
+      state ? { ...state, sections: { ...state.sections, [element.name]: (state.sections[element.name] ?? []).filter((candidate) => candidate !== entry) } } : state,
+    );
+    await this.save();
+  }
+
+  /** Сменить вариант: данные прежнего варианта удаляются, поэтому - с подтверждением, если они есть. */
+  protected async choose(block: Extract<Block, { kind: 'choice' }>, index: number): Promise<void> {
+    const state = this.state();
+    const current = this.selected(block.key);
+    if (!state || current === index) return;
+
+    const previous = block.options[current];
+    if (previous && hasData(previous.blocks, state)) {
+      const confirmed = await this.confirm('Сменить вариант?', `Заполненные данные варианта «${previous.label}» будут удалены.`, 'Сменить');
+      if (!confirmed) {
+        // Вернуть переключатель на прежний вариант.
+        this.state.set({ ...state, choices: { ...state.choices, [block.key]: -2 } });
+        setTimeout(() => this.state.set(state));
+        return;
+      }
+    }
+
+    this.state.set({ ...state, choices: { ...state.choices, [block.key]: index } });
+
+    // Если в выбранном варианте есть обязательный раздел - он создаётся сразу, чтобы его можно было открыть.
+    const option = block.options[index];
+    const required = option.blocks.filter((candidate): candidate is Extract<Block, { kind: 'sections' }> => candidate.kind === 'sections' && candidate.element.minOccurs > 0);
+    for (const sections of required) {
+      if (this.entries(sections.element.name).length === 0) {
+        this.state.update((s) =>
+          s ? { ...s, sections: { ...s.sections, [sections.element.name]: [{ name: sections.element.name, keep: null, title: null, problemCount: 0 }] } } : s,
+        );
+      }
+    }
+
+    await this.save();
+  }
+
+  protected revert(): void {
+    this.state.set(this.initial());
+    this.showErrors.set(false);
+  }
+
+  protected async reload(): Promise<void> {
+    const formatId = this.store.formatId();
+    this.requested = undefined;
+    this.initial.set(this.state());
+    if (formatId !== null) await this.show(this.path(), formatId);
+  }
+
+  async save(): Promise<boolean> {
+    const loaded = this.loaded();
+    const state = this.state();
+    const workspaceId = this.store.id();
+    if (!loaded || !state || !workspaceId || this.saving()) return false;
+
+    this.saving.set(true);
+
+    try {
+      const node = await this.note.save(workspaceId, loaded.node.path, toChanges(loaded.blocks, state, loaded.node.fingerprint));
+      this.apply(node, loaded.schema);
+      this.showErrors.set(true);
+      this.store.noteChanged();
+      return true;
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.conflict.set(true);
+      } else {
+        this.notifications.open(toProblem(error).message, { appearance: 'negative', label: 'Не сохранено' }).subscribe();
+      }
+      return false;
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
+  protected shortcut(event: KeyboardEvent): void {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      if (this.dirty()) void this.save();
+    }
+  }
+
+  protected navigate(path: string | null): void {
+    this.open.emit(path);
+  }
+
+  private confirm(label: string, content: string, yes: string): Promise<boolean> {
+    return firstValueFrom(
+      this.dialogs.open<boolean>(TUI_CONFIRM, {
+        label,
+        size: 's',
+        data: { content, yes, no: 'Отмена', appearance: ['primary-destructive', 'secondary'] } satisfies TuiConfirmData,
+      }),
+      { defaultValue: false },
+    );
+  }
+}
+
+/** «Шифр …»: значение не соответствует → значение не соответствует (подпись уже видна над полем). */
+function stripLabel(message: string): string {
+  const match = /^«[^»]+»: (.+)$/.exec(message);
+  const text = match ? match[1] : message;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** «Не заполнено «Документы»» или «Документы»: нужно не меньше 2 → ошибка группы разделов. */
+function groupProblem(message: string, groups: ReadonlyMap<string, string>): [string, string] | null {
+  const missing = /^Не заполнено «(.+)»$/.exec(message);
+  if (missing && groups.has(missing[1])) return [groups.get(missing[1])!, 'Обязательный раздел: добавьте его'];
+
+  const counted = /^«(.+)»: (.+)$/.exec(message);
+  if (counted && groups.has(counted[1])) return [groups.get(counted[1])!, counted[2].charAt(0).toUpperCase() + counted[2].slice(1)];
+
+  return null;
+}
+
+function hasData(blocks: readonly Block[], state: SectionState): boolean {
+  for (const block of visible(blocks, state.choices)) {
+    if (block.kind === 'field' && (state.values[block.field.key] ?? []).some((value) => value.trim() !== '')) return true;
+    if (block.kind === 'sections' && (state.sections[block.element.name] ?? []).some((entry) => entry.keep !== null)) return true;
+  }
+  return false;
+}

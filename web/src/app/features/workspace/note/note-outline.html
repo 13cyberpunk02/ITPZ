@@ -1,0 +1,49 @@
+<nav aria-label="Оглавление записки">
+  @if (root(); as rootNode) {
+    <ul class="tree" role="tree" aria-label="Разделы записки">
+      <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: rootNode, level: 1, problems: store.value()?.errorCount ?? 0 }" />
+    </ul>
+  } @else {
+    <tui-loader class="pending" />
+  }
+</nav>
+
+<ng-template #nodeTpl let-node let-level="level" let-problems="problems">
+  @let open = isOpen(node.path);
+  @let kids = children().get(node.path);
+  <li role="treeitem" [attr.aria-expanded]="kids?.length ? open : null" [attr.aria-level]="level" [attr.aria-selected]="node.path === active()">
+    <div class="node" [class.node_current]="node.path === active()" [style.padding-left.rem]="(level - 1) * 0.875 + 0.25">
+      @if (kids === undefined || kids.length > 0) {
+        <button type="button" class="node__toggle" tabindex="-1" [attr.aria-label]="open ? 'Свернуть' : 'Развернуть'" (click)="toggle(node.path)">
+          <tui-icon [icon]="open ? '@tui.chevron-down' : '@tui.chevron-right'" />
+        </button>
+      } @else {
+        <span class="node__toggle"></span>
+      }
+      <button type="button" class="node__open" (click)="select(node)" [attr.aria-current]="node.path === active() ? 'location' : null">
+        <span class="node__text">
+          <span class="node__label">{{ node.label }}</span>
+          @if (node.title) {
+            <span class="node__title">{{ node.title }}</span>
+          }
+        </span>
+        @if (problems > 0) {
+          <span tuiBadge appearance="negative" size="s" [attr.aria-label]="problems + ' ошибок'">{{ problems }}</span>
+        }
+      </button>
+    </div>
+    @if (open) {
+      @if (kids) {
+        @if (kids.length > 0) {
+          <ul role="group">
+            @for (child of kids; track child.path) {
+              <ng-container *ngTemplateOutlet="nodeTpl; context: { $implicit: child, level: level + 1, problems: child.problems }" />
+            }
+          </ul>
+        }
+      } @else {
+        <tui-loader size="s" class="pending" />
+      }
+    }
+  </li>
+</ng-template>

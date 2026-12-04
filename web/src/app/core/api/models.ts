@@ -78,3 +78,152 @@ export const PROJECT_STATUSES: Readonly<Record<ProjectStatus, string>> = {
   Done: 'Завершён',
   Template: 'Шаблон',
 };
+
+/* Записка */
+
+export interface ContentItem {
+  readonly name: string;
+  readonly path: string;
+  readonly isSection: boolean;
+  readonly value: string | null;
+  readonly title: string | null;
+  readonly problemCount: number;
+}
+
+export interface SectionProblem {
+  readonly path: string;
+  readonly message: string;
+}
+
+export interface ContentNode {
+  readonly path: string;
+  readonly name: string;
+  readonly fingerprint: string;
+  readonly attributes: Readonly<Record<string, string>>;
+  readonly text: string | null;
+  readonly items: readonly ContentItem[];
+  readonly problems: readonly SectionProblem[];
+  readonly canEdit: boolean;
+}
+
+export interface ContentItemInput {
+  readonly name: string;
+  readonly value?: string | null;
+  readonly keep?: string | null;
+}
+
+export interface SaveContent {
+  readonly fingerprint: string;
+  readonly attributes?: Readonly<Record<string, string | null>>;
+  readonly text?: string | null;
+  readonly items?: readonly ContentItemInput[];
+}
+
+/* Схема */
+
+export interface EnumerationValue {
+  readonly value: string;
+  readonly annotation: string | null;
+}
+
+export interface SimpleType {
+  readonly name: string | null;
+  readonly baseType: string;
+  readonly annotation: string | null;
+  readonly patterns: readonly string[];
+  readonly length: number | null;
+  readonly minLength: number | null;
+  readonly maxLength: number | null;
+  readonly minInclusive: string | null;
+  readonly maxInclusive: string | null;
+  readonly enumeration: readonly EnumerationValue[];
+}
+
+export interface AttributeDef {
+  readonly name: string;
+  readonly annotation: string | null;
+  readonly isRequired: boolean;
+  readonly fixedValue: string | null;
+  readonly type: SimpleType;
+}
+
+export interface ChildElement {
+  readonly path: string;
+  readonly name: string;
+  readonly label: string;
+  readonly annotation: string | null;
+  readonly minOccurs: number;
+  readonly maxOccurs: number | null;
+  readonly fixedValue: string | null;
+  readonly isComplex: boolean;
+  readonly typeName: string | null;
+  readonly value: SimpleType | null;
+}
+
+export type Particle =
+  | { readonly kind: 'element'; readonly element: ChildElement }
+  | { readonly kind: 'sequence'; readonly minOccurs: number; readonly maxOccurs: number | null; readonly items: readonly Particle[] }
+  | { readonly kind: 'choice'; readonly minOccurs: number; readonly maxOccurs: number | null; readonly items: readonly Particle[] };
+
+export interface SchemaElement {
+  readonly path: string;
+  readonly name: string;
+  readonly label: string;
+  readonly annotation: string | null;
+  readonly minOccurs: number;
+  readonly maxOccurs: number | null;
+  readonly fixedValue: string | null;
+  readonly value: SimpleType | null;
+  readonly complex: {
+    readonly name: string | null;
+    readonly annotation: string | null;
+    readonly attributes: readonly AttributeDef[];
+    readonly text: SimpleType | null;
+    readonly content: Particle | null;
+  } | null;
+}
+
+/* Проверка */
+
+export interface CheckProblem {
+  readonly path: string;
+  readonly section: string;
+  readonly sectionLabel: string;
+  readonly message: string;
+}
+
+export interface CheckReport {
+  readonly checkedAt: string | null;
+  readonly isValid: boolean;
+  readonly total: number;
+  readonly problems: readonly CheckProblem[];
+}
+
+/* Файлы */
+
+export interface Signature {
+  readonly id: string;
+  readonly name: string;
+  readonly size: number;
+  readonly checksum: string;
+}
+
+export interface ProjectFile {
+  readonly id: string;
+  readonly name: string;
+  readonly folder: string;
+  readonly extension: string;
+  readonly size: number;
+  readonly checksum: string | null;
+  readonly status: FileStatus;
+  readonly createdAt: string;
+  readonly received: number;
+  readonly signatures: readonly Signature[];
+}
+
+export interface UploadState {
+  readonly file: ProjectFile;
+  readonly partSize: number;
+  readonly nextPart: number;
+  readonly totalParts: number;
+}

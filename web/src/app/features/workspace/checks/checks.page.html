@@ -1,0 +1,57 @@
+@let data = report.value();
+<tui-loader [loading]="report.isLoading() || running()" [overlay]="true" class="loader">
+  @if (data) {
+    <div class="summary" [class.summary_ok]="data.isValid && data.checkedAt" [class.summary_bad]="!data.isValid">
+      <tui-icon [icon]="!data.checkedAt ? '@tui.shield-question' : data.isValid ? '@tui.shield-check' : '@tui.shield-alert'" class="summary__icon" />
+      <div class="summary__text">
+        @if (!data.checkedAt) {
+          <strong>Записка ещё не проверялась</strong>
+          <span>Проверка сверяет записку со схемой формата и загруженными файлами.</span>
+        } @else if (data.isValid) {
+          <strong>Ошибок нет - записка соответствует формату</strong>
+          <span [title]="data.checkedAt | fullDate">Проверено {{ data.checkedAt | ago }}</span>
+        } @else {
+          <strong>{{ data.total | plural: 'ошибка' : 'ошибки' : 'ошибок' }} в {{ groups().length | plural: 'разделе' : 'разделах' : 'разделах' }}</strong>
+          <span [title]="data.checkedAt | fullDate">
+            Проверено {{ data.checkedAt | ago }}. Записка перепроверяется после каждого сохранения; нажмите на ошибку, чтобы перейти к месту в записке.
+          </span>
+        }
+      </div>
+      <button tuiButton type="button" size="m" [appearance]="data.isValid && data.checkedAt ? 'secondary' : 'primary'" iconStart="@tui.refresh-cw" [loading]="running()" (click)="run()">
+        {{ data.checkedAt ? 'Проверить снова' : 'Проверить' }}
+      </button>
+    </div>
+
+    @if (groups().length > 0) {
+      <div class="groups">
+        @for (group of groups(); track group.section) {
+          <section class="group">
+            <header class="group__head">
+              <h3>{{ group.label }}</h3>
+              <span tuiBadge appearance="negative" size="s">{{ group.problems.length }}</span>
+              <a tuiButton appearance="flat" size="xs" iconEnd="@tui.arrow-right" class="group__open" [routerLink]="['/projects', store.id()]" [queryParams]="{ section: group.section }">
+                Открыть раздел
+              </a>
+            </header>
+            <ul class="problems">
+              @for (problem of group.problems; track $index) {
+                <li>
+                  <a class="problem" [routerLink]="['/projects', store.id()]" [queryParams]="{ section: group.section, focus: problem.path + '|' + problem.message }">
+                    <tui-icon icon="@tui.circle-alert" class="problem__icon" />
+                    <span>{{ problem.message }}</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    }
+  } @else if (report.error()) {
+    <tui-block-status [card]="true">
+      <tui-icon tuiSlot="top" icon="@tui.cloud-off" />
+      <h2>Не удалось загрузить результаты</h2>
+      <button tuiButton type="button" appearance="secondary" size="m" (click)="report.reload()">Повторить</button>
+    </tui-block-status>
+  }
+</tui-loader>
