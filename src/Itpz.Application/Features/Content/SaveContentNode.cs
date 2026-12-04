@@ -4,6 +4,7 @@ using Itpz.Application.Common.Messaging;
 using Itpz.Application.Common.Results;
 using Itpz.Application.Common.Schemas;
 using Itpz.Application.Common.Validation;
+using Itpz.Application.Features.Checks;
 using Itpz.Application.Features.Workspaces;
 using Itpz.Domain.Entities;
 using Microsoft.AspNetCore.Builder;
@@ -46,7 +47,7 @@ public sealed record SaveContentNodeCommand(Guid WorkspaceId, string? Path, Save
 /// Сохранение одного раздела. Конфликт определяется по отпечатку самого раздела, поэтому одновременная правка
 /// разных разделов одной записки не мешает: при гонке на уровне строки документ перечитывается и правка применяется заново.
 /// </summary>
-public sealed class SaveContentNodeHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats, TimeProvider time)
+public sealed class SaveContentNodeHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats, CheckRunner checks, TimeProvider time)
     : ICommandHandler<SaveContentNodeCommand, ContentNodeResponse, Error>
 {
     private const int Attempts = 3;
@@ -80,7 +81,14 @@ public sealed class SaveContentNodeHandler(IAppDbContext db, WorkspaceAccess acc
             {
                 await db.SaveChangesAsync(cancellationToken);
 
-                return ContentNodeResponse.From(element, format.Find(NoteXml.PathOf(element)), canEdit: true);
+                // Ошибки всегда соответствуют текущему содержимому: перепроверка после каждого сохранения (на 0,5 МБ схемы - миллисекунды).
+                await checks.RefreshAsync(project, document, format, cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+
+                var path = NoteXml.PathOf(element);
+                var problems = await ContentProblems.UnderAsync(db, project.Id, path, cancellationToken);
+
+                return ContentNodeResponse.From(element, format.Find(path), canEdit: true, problems);
             }
             catch (DbUpdateConcurrencyException exception) when (attempt < Attempts)
             {

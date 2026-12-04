@@ -16,7 +16,7 @@ namespace Itpz.Application.Features.Content;
 /// <param name="Path">Адрес раздела (XPath с номерами); пусто - корень записки.</param>
 public sealed record GetContentNodeQuery(Guid WorkspaceId, string? Path);
 
-public sealed class GetContentNodeHandler(WorkspaceAccess access, SchemaCatalog formats) : IQueryHandler<GetContentNodeQuery, ContentNodeResponse, Error>
+public sealed class GetContentNodeHandler(IAppDbContext db, WorkspaceAccess access, SchemaCatalog formats) : IQueryHandler<GetContentNodeQuery, ContentNodeResponse, Error>
 {
     public async Task<Result<ContentNodeResponse, Error>> Handle(GetContentNodeQuery query, CancellationToken cancellationToken)
     {
@@ -35,7 +35,9 @@ public sealed class GetContentNodeHandler(WorkspaceAccess access, SchemaCatalog 
         var format = await formats.GetAsync(project.SchemaVersionId, cancellationToken);
         var definition = format?.Find(NoteXml.PathOf(element));
 
-        return ContentNodeResponse.From(element, definition, access.CanEdit(project.OwnerId, project.Status, project.DeletedAt));
+        var problems = await ContentProblems.UnderAsync(db, project.Id, NoteXml.PathOf(element), cancellationToken);
+
+        return ContentNodeResponse.From(element, definition, access.CanEdit(project.OwnerId, project.Status, project.DeletedAt), problems);
     }
 }
 

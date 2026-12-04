@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261204093914_InitialCreate";
+    public override string LastMigrationId => "20261204104330_ValidationErrorSection";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -577,11 +577,22 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("project_id");
 
+                b.Property<string>("Section")
+                    .IsRequired()
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)")
+                    .HasColumnName("section");
+
+                b.Property<string>("SectionLabel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("section_label");
+
                 b.HasKey("Id")
                     .HasName("pk_validation_errors");
 
-                b.HasIndex("ProjectId")
-                    .HasDatabaseName("ix_validation_errors_project_id");
+                b.HasIndex("ProjectId", "Section")
+                    .HasDatabaseName("ix_validation_errors_project_id_section");
 
                 b.ToTable("validation_errors");
             });
