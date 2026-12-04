@@ -1,0 +1,104 @@
+# ИТПЗ - Пояснительная записка
+
+[![CI](https://github.com/13cyberpunk02/Itpz/actions/workflows/ci.yml/badge.svg)](https://github.com/13cyberpunk02/Itpz/actions/workflows/ci.yml)
+
+![.NET](https://img.shields.io/badge/.NET-11-512BD4?logo=dotnet&logoColor=white) ![C#](https://img.shields.io/badge/C%23-15%20%C2%B7%20union-239120?logo=dotnet&logoColor=white) ![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-Minimal%20API-512BD4?logo=dotnet&logoColor=white) ![EF Core](https://img.shields.io/badge/EF%20Core-11-512BD4?logo=dotnet&logoColor=white)
+
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white) ![SeaweedFS](https://img.shields.io/badge/SeaweedFS-S3-1E90FF?logo=amazons3&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+
+![Архитектура](https://img.shields.io/badge/%D0%90%D1%80%D1%85%D0%B8%D1%82%D0%B5%D0%BA%D1%82%D1%83%D1%80%D0%B0-Vertical%20Slice%20%2B%20CQRS-6E40C9) ![FluentValidation](https://img.shields.io/badge/FluentValidation-12-D63B3B) ![Serilog](https://img.shields.io/badge/Serilog-console%20%2B%20file-1A73E8) ![Scalar](https://img.shields.io/badge/Scalar-OpenAPI-1A1A1A?logo=openapiinitiative&logoColor=white) ![Auth](https://img.shields.io/badge/Auth-JWT%20%D0%B2%20HttpOnly%20cookie-000000?logo=jsonwebtokens&logoColor=white)
+
+![Тесты](https://img.shields.io/badge/%D0%A2%D0%B5%D1%81%D1%82%D1%8B-xUnit%20v3-5E1F87) ![Testcontainers](https://img.shields.io/badge/Testcontainers-PostgreSQL-2496ED?logo=docker&logoColor=white) ![Frontend](https://img.shields.io/badge/Frontend-Angular%20%2B%20Taiga%20UI-DD0031?logo=angular&logoColor=white)
+
+Система подготовки пояснительных записок по XML-схемам Минстроя для ООО «Институт Теплоэнергетики».
+ITPZ - краткое название проекта (в коде, образах, базе и cookie).
+
+Backend: ASP.NET Core 11 Minimal API, CQRS, вертикальные срезы, EF Core + PostgreSQL, SeaweedFS (S3).
+Frontend: Angular + Taiga UI (переносится из текущей версии на этот API).
+
+## Структура
+
+```
+src/
+  Itpz.Domain          сущности и перечисления, без зависимостей
+  Itpz.Application     срезы (Features/<Область>/<Операция>.cs) и общие сервисы приложения (Common/)
+  Itpz.Infrastructure  EF Core (IEntityTypeConfiguration, миграции), JWT, хэширование паролей, фоновая очистка
+  Itpz.Api             хост: Program.cs, Serilog, Scalar, ограничение попыток входа
+tests/
+  Itpz.Tests           модульные + интеграционные (настоящий PostgreSQL в Testcontainers)
+```
+
+## Как устроен срез
+
+Один файл - одна операция: запрос, валидатор, обработчик, endpoint. Пример - `Features/Users/CreateUser.cs`.
+
+```csharp
+public sealed record CreateUserRequest(...);                                  // запрос
+internal sealed class CreateUserValidator : AbstractValidator<CreateUserRequest>; // FluentValidation
+public sealed class CreateUserHandler(IAppDbContext db, ...)                  // обработчик
+    : ICommandHandler<CreateUserRequest, UserResponse, Conflict> { ... }
+internal sealed class CreateUserEndpoint : IEndpoint { ... }                  // маршрут
+```
+
+- **Без репозиториев**: обработчик работает с `IAppDbContext` напрямую.
+- **Результат** - union C# 15, без сторонних библиотек:
+  ```csharp
+  public union Result<T, TError>(T, TError, ValidationFailed) where TError : Error;
+  ```
+  Обработчик возвращает вариант как есть: `return user;`, `return new NotFound("...");`, `return ValidationFailed.For("field", "...")`.
+  Если ошибок несколько видов - `TError = Error` (базовая запись для `NotFound`, `Conflict`, `Forbidden`, `Unauthorized`).
+- **HTTP-ответ** - тоже union: `ApiResult<T>(Ok<T>, NoContent, ProblemHttpResult, ValidationProblem)`.
+  `result.ToHttp()` - единственное место сопоставления ошибок с кодами (`ResultHttp.Describe`).
+  Новый тип ошибки без HTTP-кода не пройдёт тест `Every_error_type_has_http_status`;
+  пропущенный вариант union в `switch` - ошибка компиляции (CS8509).
+- **Проверка ввода** - `.Validate<TRequest>()` на endpoint: 400 с ошибками по полям (camelCase, на русском) до вызова обработчика.
+- Обработчики, валидаторы и endpoint'ы регистрируются автоматически (`AddApplication`, `MapApplicationEndpoints`).
+
+## Вход
+
+JWT в HttpOnly-cookie `itpz_access` (15 мин, путь `/api`), токен обновления - в `itpz_refresh` (14 дней, путь `/api/auth`),
+оба `SameSite=Strict`. Заголовок `Authorization` не принимается.
+Токен обновления заменяется при каждом обновлении; повторное использование старого (позже 30 с) отзывает все сессии пользователя.
+Блокировка пользователя и смена пароля завершают его сессии. Попыток входа - не больше 10 в минуту с адреса.
+
+## Схемы
+
+Версии XSD Минстроя (01.03, 01.05, 01.06, 01.07) встроены в приложение и добавляются в базу при первом запуске;
+новые администратор загружает через `POST /api/schemas` (XSD + XSL). Номер версии берётся из атрибута `SchemaVersion` корневого элемента.
+Схема разбирается по скомпилированному `XmlSchemaSet` (`Common/Schemas/SchemaCompiler.cs`): наследование, ограничения простых типов
+и подписи из `xs:documentation` уже учтены. `GET /api/schemas/{id}/elements?path=…` отдаёт элемент и один уровень содержимого для построения формы.
+
+## Запуск
+
+```bash
+cp .env.example .env        # задать AUTH_SIGNING_KEY и ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+API - http://localhost:5080, документация - http://localhost:5080/scalar.
+Если система открывается по http не с localhost - `AUTH_SECURE_COOKIES=false`, иначе браузер не сохранит cookie входа.
+
+Локально без Docker для API: `dotnet run --project src/Itpz.Api` (нужен PostgreSQL из `appsettings.json`).
+
+## Логи
+
+Serilog: консоль (`docker compose logs api`), `logs/itpz-ГГГГММДД.log` (30 дней), отдельно ошибки - `logs/errors-ГГГГММДД.log` (90 дней).
+Подробности внутренних ошибок клиенту не отдаются - искать в логе по `traceId` из ответа.
+
+## Миграции
+
+```bash
+dotnet ef migrations add <Имя> -p src/Itpz.Infrastructure -s src/Itpz.Api -o Persistence/Migrations
+```
+Применяются при запуске API (`Database:MigrateOnStartup`).
+
+## Тесты
+
+```bash
+dotnet test --project tests/Itpz.Tests     # нужен запущенный Docker
+```
+
+## Фоновые задачи
+
+Hangfire не используется: задачи периодические и без повторов - `BackgroundService` + `PeriodicTimer`
+(`Infrastructure/Background/CleanupService.cs`). Если появятся тяжёлые задачи с очередью и повторами - подключить Hangfire с хранилищем в PostgreSQL.
