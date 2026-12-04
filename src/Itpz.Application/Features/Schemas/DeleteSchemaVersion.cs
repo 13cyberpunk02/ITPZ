@@ -13,7 +13,7 @@ namespace Itpz.Application.Features.Schemas;
 
 public sealed record DeleteSchemaVersionCommand(int Id);
 
-public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog schemas) : ICommandHandler<DeleteSchemaVersionCommand, Success, Error>
+public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog schemas, XslCatalog templates) : ICommandHandler<DeleteSchemaVersionCommand, Success, Error>
 {
     public async Task<Result<Success, Error>> Handle(DeleteSchemaVersionCommand command, CancellationToken cancellationToken)
     {
@@ -34,6 +34,7 @@ public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog s
 
         await db.SchemaVersions.Where(candidate => candidate.Id == command.Id).ExecuteDeleteAsync(cancellationToken);
         schemas.Invalidate(command.Id);
+        templates.Invalidate(command.Id);
 
         return Result.Success;
     }

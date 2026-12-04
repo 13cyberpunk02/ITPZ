@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<AuditLog>();
         services.AddScoped<AuthSessionIssuer>();
         services.AddSingleton<SchemaCatalog>();
+        services.AddSingleton<XslCatalog>();
         services.AddScoped<WorkspaceAccess>();
         services.AddScoped<WorkspaceLoader>();
         services.AddScoped<CheckRunner>();

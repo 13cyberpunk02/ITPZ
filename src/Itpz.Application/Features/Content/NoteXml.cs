@@ -20,6 +20,8 @@ public static class NoteXml
 
     public static string Serialize(XDocument document)
     {
+        // PostgreSQL не хранит XML-объявление: без него документ сохранился бы без заголовка с кодировкой.
+        document.Declaration ??= new XDeclaration("1.0", "utf-8", null);
         var builder = new StringBuilder();
         var settings = new XmlWriterSettings { Indent = true, OmitXmlDeclaration = false, Encoding = new UTF8Encoding(false) };
 
