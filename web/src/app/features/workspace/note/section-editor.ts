@@ -7,10 +7,12 @@ import { TUI_CONFIRM, TuiBadge, TuiButtonLoading, TuiConfirmData } from '@taiga-
 import { TuiHeader } from '@taiga-ui/layout';
 import { firstValueFrom } from 'rxjs';
 import { NoteApi, SchemaApi } from '../../../core/api/api';
-import { ChildElement, ContentNode, SchemaElement } from '../../../core/api/models';
+import { ChildElement, ContentNode, ProjectFile, SchemaElement } from '../../../core/api/models';
 import { toProblem } from '../../../core/api/problem';
 import { PluralPipe } from '../../../shared/text';
+import { PickFileData, PickFileDialog } from '../files/pick-file.dialog';
 import { WorkspaceStore } from '../workspace.store';
+import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 import { NoteField } from './note-field';
 import {
   Block,
@@ -142,12 +144,63 @@ export class SectionEditor {
     return { byField, byGroup, general, places };
   });
 
+  /** Файловый раздел (имя файла + контрольная сумма): эти поля заполняются по загруженному файлу. */
+  protected readonly fileSection = computed(() => {
+    const loaded = this.loaded();
+    if (!loaded || !findChild(loaded.schema, 'FileName') || !findChild(loaded.schema, 'FileChecksum')) return null;
+    const value = (key: string): string => (this.state()?.values[key]?.[0] ?? '').trim();
+    const format = findChild(loaded.schema, 'FileFormat');
+    return {
+      name: value('FileName'),
+      format: value('FileFormat'),
+      folder: value('FileRelativePath'),
+      checksum: value('FileChecksum'),
+      signatures: this.entries('SignFile').map((entry) => entry.title ?? ''),
+      formats: format?.value?.enumeration.map((option) => option.value) ?? [],
+    };
+  });
+
   /** Основное содержимое и редко нужные атрибуты (необязательные - в свёрнутом блоке «Дополнительно»). */
   protected readonly parts = computed(() => {
-    const blocks = this.loaded()?.blocks ?? [];
+    const fileFields = this.fileSection() ? FILE_FIELDS : new Set<string>();
+    const blocks = (this.loaded()?.blocks ?? []).filter((block) => !(block.kind === 'field' && fileFields.has(block.field.key)) && !(block.kind === 'sections' && fileFields.has(block.element.name)));
     const extra = blocks.filter((block) => block.kind === 'field' && block.field.key.startsWith('@') && !block.field.required);
     return { main: blocks.filter((block) => !extra.includes(block)), extra };
   });
+
+  protected readonly attaching = signal(false);
+
+  /** Выбрать файл проекта для раздела: имя, формат, папка, CRC32 и подписи заполнит сервер. */
+  protected async attach(): Promise<void> {
+    const workspaceId = this.store.id();
+    const info = this.fileSection();
+    if (!workspaceId || !info || !(await this.flush())) return;
+
+    const file = await firstValueFrom(
+      this.dialogs.open<ProjectFile | undefined>(new PolymorpheusComponent(PickFileDialog), {
+        label: info.name ? 'Заменить файл' : 'Выбрать файл',
+        size: 'm',
+        data: { workspaceId, current: info.name ? { name: info.name, folder: info.folder } : null, formats: info.formats } satisfies PickFileData,
+      }),
+      { defaultValue: undefined },
+    );
+
+    const loaded = this.loaded();
+    if (!file || !loaded) return;
+
+    this.attaching.set(true);
+    try {
+      const node = await this.note.attachFile(workspaceId, loaded.node.path, loaded.node.fingerprint, file.id);
+      this.apply(node, loaded.schema);
+      this.store.noteChanged();
+      this.notifications.open(`Файл «${file.name}» указан в разделе`, { appearance: 'positive' }).subscribe();
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 409) this.conflict.set(true);
+      else this.notifications.open(toProblem(error).message, { appearance: 'negative', label: 'Файл не привязан' }).subscribe();
+    } finally {
+      this.attaching.set(false);
+    }
+  }
 
   protected readonly extraOpen = signal(false);
 
@@ -410,6 +463,8 @@ export class SectionEditor {
     );
   }
 }
+
+const FILE_FIELDS = new Set(['FileName', 'FileFormat', 'FileRelativePath', 'FileChecksum', 'SignFile']);
 
 /** «Шифр …»: значение не соответствует → значение не соответствует (подпись уже видна над полем). */
 function stripLabel(message: string): string {

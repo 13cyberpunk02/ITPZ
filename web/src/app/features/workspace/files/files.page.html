@@ -1,0 +1,181 @@
+<div class="files" (dragover)="dragOver($event)" (dragleave)="dragging.set(false)" (drop)="drop($event)" [class.files_drag]="dragging()">
+  <div class="toolbar">
+    <tui-textfield class="search" iconStart="@tui.search" [tuiTextfieldCleaner]="true">
+      <input tuiInput placeholder="Поиск по имени или папке" aria-label="Поиск по имени или папке" [(ngModel)]="search" autocomplete="off" />
+    </tui-textfield>
+
+    @if (canEdit()) {
+      <tui-textfield class="folder" iconStart="@tui.folder">
+        <input tuiInput placeholder="Папка в архиве (необязательно)" aria-label="Папка в архиве для новых файлов" [(ngModel)]="folder" list="folders" autocomplete="off" />
+      </tui-textfield>
+      <datalist id="folders">
+        @for (name of folders(); track name) {
+          <option [value]="name"></option>
+        }
+      </datalist>
+
+      <label tuiButton size="m" iconStart="@tui.upload" class="pick">
+        Загрузить файлы
+        <input type="file" multiple class="visually-hidden" (change)="pick($any($event.target))" />
+      </label>
+    }
+  </div>
+
+  @if (queue().length > 0) {
+    <section class="queue" aria-label="Загрузки">
+      @for (upload of queue(); track upload.key) {
+        <div class="upload" [class.upload_failed]="upload.status === 'failed'">
+          <tui-icon [icon]="icon(upload)" class="upload__icon" />
+          <div class="upload__main">
+            <div class="upload__line">
+              <span class="upload__name">{{ upload.folder ? upload.folder + '/' : '' }}{{ upload.name }}</span>
+              <span class="upload__state">
+                @switch (upload.status) {
+                  @case ('queued') { В очереди }
+                  @case ('uploading') { {{ upload.sent | fileSize }} из {{ upload.size | fileSize }} · {{ remaining(upload) }} }
+                  @case ('finishing') { Завершение… }
+                  @case ('done') { Загружен }
+                  @case ('cancelled') { Отменено }
+                  @case ('failed') { {{ upload.error }} }
+                }
+              </span>
+            </div>
+            @if (upload.status !== 'failed' && upload.status !== 'cancelled') {
+              <progress tuiProgressBar size="xs" max="100" [value]="percent(upload)" [attr.aria-label]="'Загрузка ' + upload.name"></progress>
+            }
+          </div>
+          @switch (upload.status) {
+            @case ('failed') {
+              <button tuiButton type="button" appearance="secondary" size="xs" (click)="uploads.retry(upload.key)">Повторить</button>
+              <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.x" (click)="uploads.dismiss(upload.key)">Убрать</button>
+            }
+            @case ('done') {
+              <tui-icon icon="@tui.circle-check" class="upload__ok" />
+            }
+            @case ('cancelled') {
+              <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.x" (click)="uploads.dismiss(upload.key)">Убрать</button>
+            }
+            @default {
+              <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.x" (click)="uploads.cancel(upload.key)">Отменить загрузку</button>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <tui-loader [loading]="files.isLoading() && !files.hasValue()" class="content">
+    @if (files.value(); as list) {
+      @if (list.length === 0) {
+        <div class="drop" [class.drop_active]="dragging()">
+          <tui-icon icon="@tui.cloud-upload" class="drop__icon" />
+          <h3>Файлов пока нет</h3>
+          @if (canEdit()) {
+            <p>Перетащите файлы сюда или нажмите «Загрузить файлы». Большие файлы загружаются частями: если связь оборвётся, загрузку можно продолжить.</p>
+          }
+        </div>
+      } @else {
+        <p class="summary">
+          {{ totals().count | plural: 'файл' : 'файла' : 'файлов' }}, {{ totals().size | fileSize }} · в записке указано {{ totals().linked }}
+          @if (canEdit()) {
+            <span class="summary__hint">· перетащите файлы в окно, чтобы загрузить</span>
+          }
+        </p>
+
+        @for (group of groups(); track group.name) {
+          <section class="folder-group">
+            <h3 class="folder-group__name"><tui-icon [icon]="group.name ? '@tui.folder' : '@tui.folder-root'" /> {{ group.name || 'Корень архива' }}</h3>
+            <ul class="list">
+              @for (file of group.files; track file.id) {
+                <li class="file" [class.file_busy]="busy() === file.id">
+                  <tui-icon [icon]="icon(file)" class="file__icon" />
+                  <div class="file__main">
+                    <div class="file__line">
+                      @if (file.status === 'Uploading') {
+                        <span class="file__name">{{ file.name }}</span>
+                      } @else {
+                        <a class="file__name" [href]="downloadUrl(file)" download>{{ file.name }}</a>
+                      }
+                      @switch (file.status) {
+                        @case ('Linked') { <span tuiChip size="xxs" appearance="positive">В записке</span> }
+                        @case ('Unlinked') { <span tuiChip size="xxs" appearance="neutral">Не указан в записке</span> }
+                        @case ('Uploading') { <span tuiChip size="xxs" appearance="warning">Загружен не полностью</span> }
+                      }
+                    </div>
+                    <div class="file__meta">
+                      <span>{{ file.size | fileSize }}</span>
+                      @if (file.checksum) {
+                        <span title="Контрольная сумма CRC32">CRC32 {{ file.checksum }}</span>
+                      } @else {
+                        <span>загружено {{ file.received | fileSize }}</span>
+                      }
+                      <span [title]="file.createdAt | fullDate">{{ file.createdAt | ago }}</span>
+                    </div>
+                    @if (file.signatures.length > 0) {
+                      <div class="signatures">
+                        @for (signature of file.signatures; track signature.id) {
+                          <span class="signature">
+                            <tui-icon icon="@tui.signature" />
+                            <a [href]="signatureUrl(file, signature.id)" download>{{ signature.name }}</a>
+                            @if (canEdit()) {
+                              <button type="button" class="signature__remove" [attr.aria-label]="'Удалить подпись ' + signature.name" (click)="removeSignature(file, signature.id, signature.name)">
+                                <tui-icon icon="@tui.x" />
+                              </button>
+                            }
+                          </span>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div class="file__actions">
+                    @if (canEdit()) {
+                      @if (file.status === 'Uploading') {
+                        <label tuiButton appearance="secondary" size="xs" iconStart="@tui.play">
+                          Продолжить
+                          <input type="file" class="visually-hidden" (change)="resume(file, $any($event.target))" />
+                        </label>
+                      } @else {
+                        <label tuiIconButton appearance="flat" size="s" iconStart="@tui.signature" [tuiHint]="'Добавить открепленную подпись'">
+                          Добавить подпись
+                          <input type="file" accept=".sig,.sgn,.p7s,.p7m" class="visually-hidden" (change)="addSignature(file, $any($event.target))" />
+                        </label>
+                      }
+                      <button
+                        tuiIconButton
+                        type="button"
+                        appearance="flat"
+                        size="s"
+                        iconStart="@tui.trash-2"
+                        [disabled]="file.status === 'Linked'"
+                        [tuiHint]="file.status === 'Linked' ? 'Файл указан в записке - сначала уберите его из раздела' : 'Удалить файл'"
+                        (click)="remove(file)"
+                      >
+                        Удалить
+                      </button>
+                    }
+                  </div>
+                </li>
+              }
+            </ul>
+          </section>
+        } @empty {
+          <p class="nothing">Ничего не найдено</p>
+        }
+      }
+    } @else if (files.error()) {
+      <tui-block-status [card]="true">
+        <tui-icon tuiSlot="top" icon="@tui.cloud-off" />
+        <h2>Не удалось загрузить список файлов</h2>
+        <button tuiButton type="button" appearance="secondary" size="m" (click)="files.reload()">Повторить</button>
+      </tui-block-status>
+    }
+  </tui-loader>
+
+  @if (dragging()) {
+    <div class="overlay" aria-hidden="true">
+      <tui-icon icon="@tui.cloud-upload" />
+      <span>Отпустите, чтобы загрузить{{ folder() ? ' в папку «' + folder() + '»' : '' }}</span>
+    </div>
+  }
+</div>

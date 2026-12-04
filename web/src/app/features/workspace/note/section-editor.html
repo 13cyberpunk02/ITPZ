@@ -57,6 +57,31 @@
       <p class="readonly-note"><tui-icon icon="@tui.lock" /> Только просмотр</p>
     }
 
+    @if (fileSection(); as file) {
+      <section class="file-card" [class.file-card_empty]="!file.name" aria-label="Файл раздела">
+        <tui-icon [icon]="file.name ? '@tui.file-check' : '@tui.file-plus'" class="file-card__icon" />
+        <div class="file-card__text">
+          @if (file.name) {
+            <strong>{{ file.name }}</strong>
+            <span class="file-card__meta">
+              @if (file.format) { <span>формат {{ file.format }}</span> }
+              @if (file.folder) { <span>папка {{ file.folder }}</span> }
+              @if (file.checksum) { <span>CRC32 {{ file.checksum }}</span> }
+              <span>{{ file.signatures.length ? file.signatures.length + ' подп.: ' + file.signatures.join(', ') : 'без подписи' }}</span>
+            </span>
+          } @else {
+            <strong>Файл не выбран</strong>
+            <span class="file-card__meta">Выберите загруженный файл проекта - имя, формат, контрольная сумма и подписи заполнятся сами.</span>
+          }
+        </div>
+        @if (canEdit()) {
+          <button tuiButton type="button" size="m" [appearance]="file.name ? 'secondary' : 'primary'" [iconStart]="file.name ? '@tui.replace' : '@tui.paperclip'" [loading]="attaching()" (click)="attach()">
+            {{ file.name ? 'Заменить' : 'Выбрать файл' }}
+          </button>
+        }
+      </section>
+    }
+
     <div class="blocks">
       <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: parts().main }" />
     </div>
