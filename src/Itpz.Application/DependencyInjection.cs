@@ -12,6 +12,7 @@ using Itpz.Application.Common.Validation;
 using Itpz.Application.Common.Schemas;
 using Itpz.Application.Features.Auth;
 using Itpz.Application.Features.Schemas;
+using Itpz.Application.Features.Workspaces;
 
 namespace Itpz.Application;
 
@@ -32,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<AuditLog>();
         services.AddScoped<AuthSessionIssuer>();
         services.AddSingleton<SchemaCatalog>();
+        services.AddScoped<WorkspaceAccess>();
+        services.AddScoped<WorkspaceLoader>();
         services.AddSingleton<SchemaVersionImporter>();
 
         // Обработчики команд и запросов регистрируются как есть: endpoint получает свой обработчик напрямую.
