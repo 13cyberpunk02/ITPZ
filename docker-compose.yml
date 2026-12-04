@@ -51,6 +51,16 @@ services:
       interval: 10s
       retries: 10
 
+  # Интерфейс: статика Angular и прокси /api на сервис API (один адрес - куки входа работают без CORS).
+  web:
+    build: ./web
+    image: itpz-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8090}:8080"
+
 volumes:
   postgres-data:
   seaweedfs-data:

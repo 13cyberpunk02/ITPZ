@@ -40,7 +40,7 @@
                 }
               </span>
             </div>
-            @if (upload.status !== 'failed' && upload.status !== 'cancelled') {
+            @if (upload.status !== 'failed' && upload.status !== 'cancelled' && upload.status !== 'done') {
               <progress tuiProgressBar size="xs" max="100" [value]="percent(upload)" [attr.aria-label]="'Загрузка ' + upload.name"></progress>
             }
           </div>

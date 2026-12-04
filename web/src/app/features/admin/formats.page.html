@@ -1,0 +1,78 @@
+<div class="page">
+  <header tuiHeader class="head">
+    <hgroup tuiTitle>
+      <h1>Форматы записки</h1>
+      <p tuiSubtitle>Версии XML-схемы Минстроя и шаблоны просмотра к ним. Новые проекты создаются по включённым версиям</p>
+    </hgroup>
+  </header>
+
+  <section class="upload" aria-label="Новая версия формата">
+    <h2>Добавить версию</h2>
+    <p>Номер версии берётся из самой схемы. Нужны оба файла: схема (XSD) и шаблон просмотра (XSL).</p>
+    <div class="slots">
+      <label class="slot" [class.slot_filled]="xsd()">
+        <tui-icon [icon]="xsd() ? '@tui.circle-check' : '@tui.file-code'" />
+        <span>
+          Схема XSD
+          <small>{{ xsd()?.name ?? 'Выберите файл .xsd' }}</small>
+        </span>
+        <input type="file" accept=".xsd" class="visually-hidden" (change)="pick('xsd', $any($event.target))" />
+      </label>
+      <label class="slot" [class.slot_filled]="xsl()">
+        <tui-icon [icon]="xsl() ? '@tui.circle-check' : '@tui.file-code'" />
+        <span>
+          Шаблон просмотра XSL
+          <small>{{ xsl()?.name ?? 'Выберите файл .xsl' }}</small>
+        </span>
+        <input type="file" accept=".xsl,.xslt" class="visually-hidden" (change)="pick('xsl', $any($event.target))" />
+      </label>
+    </div>
+    <div class="upload__actions">
+      <button tuiButton type="button" size="m" iconStart="@tui.upload" [disabled]="!xsd() || !xsl()" [loading]="uploading()" (click)="upload()">Добавить версию</button>
+    </div>
+  </section>
+
+  <tui-loader [loading]="list.isLoading()" [overlay]="true" class="content">
+    @if (list.value(); as formats) {
+      <ul class="list">
+        @for (format of formats; track format.id) {
+          <li class="row" [class.row_off]="!format.isActive">
+            <tui-icon icon="@tui.file-code" />
+            <div class="row__main">
+              <span class="row__name">Версия {{ format.version }}</span>
+              <span class="row__meta">
+                <span [title]="format.addedAt | fullDate">добавлена {{ format.addedAt | ago }}</span>
+                <span>{{ format.projectCount | plural: 'проект' : 'проекта' : 'проектов' }}</span>
+                <a [href]="fileUrl(format, 'xsd')" download>XSD</a>
+                <a [href]="fileUrl(format, 'xsl')" download>XSL</a>
+              </span>
+            </div>
+            <div class="row__state">
+              @if ($first && format.isActive) { <span tuiChip size="xs" appearance="positive">Актуальная</span> }
+              <label class="switch">
+                <input tuiSwitch type="checkbox" size="s" [ngModel]="format.isActive" (ngModelChange)="setActive(format, $event)" />
+                Для новых проектов
+              </label>
+            </div>
+            <div class="row__actions">
+              <button
+                tuiIconButton
+                type="button"
+                appearance="flat"
+                size="s"
+                iconStart="@tui.trash-2"
+                [disabled]="format.projectCount > 0"
+                [title]="format.projectCount > 0 ? 'По этой версии есть проекты - её можно только выключить' : 'Удалить версию'"
+                (click)="remove(format)"
+              >
+                Удалить версию {{ format.version }}
+              </button>
+            </div>
+          </li>
+        } @empty {
+          <li class="empty">Версий пока нет - добавьте первую</li>
+        }
+      </ul>
+    }
+  </tui-loader>
+</div>

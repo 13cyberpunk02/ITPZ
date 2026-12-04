@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { signedIn, signedOut } from './core/auth/guards';
+import { adminOnly, signedIn, signedOut } from './core/auth/guards';
 
 export const routes: Routes = [
   {
@@ -31,6 +31,18 @@ export const routes: Routes = [
         title: 'Корзина - Пояснительная записка',
         loadComponent: () => import('./features/projects/projects.page').then((m) => m.ProjectsPage),
         data: { view: 'trash' },
+      },
+      {
+        path: 'members',
+        canActivate: [adminOnly],
+        title: 'Участники - Пояснительная записка',
+        loadComponent: () => import('./features/admin/members.page').then((m) => m.MembersPage),
+      },
+      {
+        path: 'formats',
+        canActivate: [adminOnly],
+        title: 'Форматы записки - Пояснительная записка',
+        loadComponent: () => import('./features/admin/formats.page').then((m) => m.FormatsPage),
       },
       {
         path: 'projects/:id',

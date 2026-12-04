@@ -42,9 +42,11 @@ jobs:
       - run: npx ng build
 
   docker:
-    name: Образ API
+    name: Образы Docker
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Сборка образа
+      - name: Образ API
         run: docker build -t itpz-api .
+      - name: Образ интерфейса
+        run: docker build -t itpz-web web

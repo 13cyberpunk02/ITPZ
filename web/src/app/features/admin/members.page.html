@@ -1,0 +1,79 @@
+<div class="page">
+  <header tuiHeader class="head">
+    <hgroup tuiTitle>
+      <h1>Участники</h1>
+      <p tuiSubtitle>Учётные записи для входа. Отключённый участник не может войти, его проекты сохраняются</p>
+    </hgroup>
+    <button tuiButton type="button" size="m" iconStart="@tui.user-plus" (click)="edit(null)">Добавить участника</button>
+  </header>
+
+  <div class="toolbar">
+    <tui-textfield class="search" iconStart="@tui.search" [tuiTextfieldCleaner]="true">
+      <input tuiInput placeholder="Поиск по ФИО, логину или почте" aria-label="Поиск участников" [(ngModel)]="search" autocomplete="off" />
+    </tui-textfield>
+    <tui-segmented size="m" [activeItemIndex]="activeIndex()" (activeItemIndexChange)="activeIndex.set($event)" aria-label="Состояние">
+      <button type="button">Активные</button>
+      <button type="button">Отключённые</button>
+      <button type="button">Все</button>
+    </tui-segmented>
+  </div>
+
+  <tui-loader [loading]="list.isLoading()" [overlay]="true" class="content">
+    @if (list.value(); as data) {
+      <p class="summary">{{ data.total | plural: 'участник' : 'участника' : 'участников' }}</p>
+      <ul class="list">
+        @for (user of data.items; track user.id) {
+          <li class="row" [class.row_off]="!user.isActive">
+            <span tuiAvatar size="s" [round]="true" [appearance]="user.role === 'Admin' ? 'accent' : 'secondary'">{{ initials(user) }}</span>
+            <div class="row__main">
+              <span class="row__name">
+                {{ user.fullName }}
+                @if (user.id === me()?.id) { <span class="muted">(вы)</span> }
+              </span>
+              <span class="row__meta">
+                <span class="mono">{{ user.login }}</span>
+                @if (user.email) { <span>{{ user.email }}</span> }
+                @if (user.phone) { <span>{{ user.phone }}</span> }
+                <span [title]="user.createdAt | fullDate">добавлен {{ user.createdAt | ago }}</span>
+              </span>
+            </div>
+            <div class="row__state">
+              @if (user.role === 'Admin') { <span tuiChip size="xs" appearance="info">Администратор</span> }
+              @if (!user.isActive) { <span tuiChip size="xs" appearance="neutral">Отключён</span> }
+            </div>
+            <div class="row__actions">
+              <button
+                tuiIconButton
+                type="button"
+                appearance="flat"
+                size="s"
+                iconStart="@tui.ellipsis-vertical"
+                [tuiDropdown]="menu"
+                [tuiDropdownOpen]="menuFor() === user.id"
+                (tuiDropdownOpenChange)="menuFor.set($event ? user.id : null)"
+              >
+                Действия с участником {{ user.login }}
+              </button>
+              <ng-template #menu>
+                <tui-data-list role="menu">
+                  <button tuiOption type="button" role="menuitem" iconStart="@tui.pencil" (click)="edit(user)">Изменить</button>
+                  <button tuiOption type="button" role="menuitem" iconStart="@tui.key-round" (click)="resetPassword(user)">Задать пароль</button>
+                  @if (user.id !== me()?.id) {
+                    <button tuiOption type="button" role="menuitem" [iconStart]="user.isActive ? '@tui.user-x' : '@tui.user-check'" (click)="toggle(user)">
+                      {{ user.isActive ? 'Отключить' : 'Включить' }}
+                    </button>
+                  }
+                </tui-data-list>
+              </ng-template>
+            </div>
+          </li>
+        } @empty {
+          <li class="empty">Никого не найдено</li>
+        }
+      </ul>
+      @if (pages(data.total) > 1) {
+        <tui-pagination class="pager" [length]="pages(data.total)" [index]="page()" (indexChange)="page.set($event)" />
+      }
+    }
+  </tui-loader>
+</div>

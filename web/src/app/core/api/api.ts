@@ -15,6 +15,7 @@ import {
   Signature,
   UploadState,
   User,
+  UserRole,
   Workspace,
   WorkspaceFields,
   WorkspaceScope,
@@ -109,6 +110,60 @@ export class FormatsApi {
 
   list(activeOnly: boolean): Promise<readonly Format[]> {
     return firstValueFrom(this.http.get<Format[]>('/api/formats', { params: params({ active: activeOnly || null }) }));
+  }
+
+  upload(xsd: File, xsl: File): Promise<Format> {
+    const form = new FormData();
+    form.append('xsd', xsd, xsd.name);
+    form.append('xsl', xsl, xsl.name);
+    return firstValueFrom(this.http.post<Format>('/api/formats', form));
+  }
+
+  setActive(id: number, isActive: boolean): Promise<Format> {
+    return firstValueFrom(this.http.put<Format>(`/api/formats/${id}/active`, { isActive }));
+  }
+
+  remove(id: number): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/formats/${id}`));
+  }
+
+  fileUrl(id: number, kind: 'xsd' | 'xsl'): string {
+    return `/api/formats/${id}/files/${kind}`;
+  }
+}
+
+export interface MemberFields {
+  readonly lastName: string;
+  readonly firstName: string;
+  readonly middleName: string | null;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly role: UserRole;
+}
+
+/** Участники (только для администратора). */
+@Service()
+export class MembersApi {
+  private readonly http = inject(HttpClient);
+
+  list(search: string, active: boolean | null, page: number, pageSize: number): Promise<Paged<User>> {
+    return firstValueFrom(this.http.get<Paged<User>>('/api/members', { params: params({ search, active, page, pageSize }) }));
+  }
+
+  create(login: string, password: string, fields: MemberFields): Promise<User> {
+    return firstValueFrom(this.http.post<User>('/api/members', { login, password, ...fields }));
+  }
+
+  update(id: string, fields: MemberFields): Promise<User> {
+    return firstValueFrom(this.http.put<User>(`/api/members/${id}`, fields));
+  }
+
+  setActive(id: string, isActive: boolean): Promise<User> {
+    return firstValueFrom(this.http.put<User>(`/api/members/${id}/active`, { isActive }));
+  }
+
+  resetPassword(id: string, newPassword: string): Promise<unknown> {
+    return firstValueFrom(this.http.put(`/api/members/${id}/password`, { newPassword }));
   }
 }
 

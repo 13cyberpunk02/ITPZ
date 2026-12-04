@@ -48,6 +48,12 @@
     <a tuiAsideItem iconStart="@tui.layout-template" routerLink="/templates">Шаблоны</a>
     <a tuiAsideItem iconStart="@tui.trash-2" routerLink="/trash">Корзина</a>
 
+    @if (isAdmin()) {
+      <hr class="separator" />
+      <a tuiAsideItem iconStart="@tui.users" routerLink="/members">Участники</a>
+      <a tuiAsideItem iconStart="@tui.file-code" routerLink="/formats">Форматы записки</a>
+    }
+
     <footer>
       <button
         tuiAsideItem
