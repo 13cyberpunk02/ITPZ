@@ -1,0 +1,54 @@
+name: itpz
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: itpz
+      POSTGRES_USER: itpz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-itpz}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U itpz -d itpz"]
+      interval: 5s
+      retries: 20
+
+  # Хранилище файлов: S3-совместимый шлюз SeaweedFS (вместо MinIO).
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - seaweedfs-data:/data
+      - ./deploy/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+
+  api:
+    build: .
+    image: itpz-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Database: Host=postgres;Database=itpz;Username=itpz;Password=${POSTGRES_PASSWORD:-itpz}
+      Auth__SigningKey: ${AUTH_SIGNING_KEY:?Задайте AUTH_SIGNING_KEY в .env}
+      Auth__SecureCookies: ${AUTH_SECURE_COOKIES:-true}
+      Seed__AdminLogin: ${ADMIN_LOGIN:-admin}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-}
+      Api__Docs: "true"
+    ports:
+      - "${API_PORT:-5080}:8080"
+    volumes:
+      - api-logs:/app/logs
+    healthcheck:
+      # В образе aspnet нет curl/wget - проверяем, что порт принимает соединения.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080' || exit 1"]
+      interval: 10s
+      retries: 10
+
+volumes:
+  postgres-data:
+  seaweedfs-data:
+  api-logs:

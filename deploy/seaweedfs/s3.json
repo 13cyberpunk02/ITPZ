@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "itpz",
+      "credentials": [
+        {
+          "accessKey": "itpz",
+          "secretKey": "itpz-secret-change-me"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}
