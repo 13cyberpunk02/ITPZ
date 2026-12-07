@@ -39,6 +39,9 @@ public sealed class SchemaCatalog(IServiceScopeFactory scopes)
 
     public void Invalidate(int versionId) => cache.TryRemove(versionId, out _);
 
+    /// <summary>Версии берут недостающие подписи друг у друга: после загрузки или удаления версии пересобрать все.</summary>
+    public void InvalidateAll() => cache.Clear();
+
     private async Task<SchemaModel?> LoadAsync(int versionId)
     {
         await using var scope = scopes.CreateAsyncScope();
@@ -49,6 +52,14 @@ public sealed class SchemaCatalog(IServiceScopeFactory scopes)
         {
             return null;
         }
+
+        // Недостающие подписи - из других версий, сначала из более новых.
+        var donors = await db.SchemaVersions
+            .Where(version => version.Id != versionId)
+            .OrderByDescending(version => version.Major).ThenByDescending(version => version.Minor)
+            .Select(version => version.Xsd)
+            .ToListAsync();
+        xsd = SchemaLabels.Enrich(xsd, donors);
 
         // Схема проверялась при загрузке; ошибка здесь - повреждение данных, а не ввод пользователя.
         return SchemaCompiler.Compile(xsd) switch

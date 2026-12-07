@@ -1,3 +1,4 @@
+using Itpz.Application.Common.Schemas;
 using Itpz.Application.Common.Abstractions;
 using Itpz.Application.Common.Audit;
 using Itpz.Application.Common.Auth;
@@ -20,6 +21,7 @@ public sealed class UploadSchemaVersionHandler(
     IAppDbContext db,
     SchemaVersionImporter importer,
     AuditLog audit,
+    SchemaCatalog schemas,
     ILogger<UploadSchemaVersionHandler> logger) : ICommandHandler<UploadSchemaVersionCommand, SchemaVersionResponse, Conflict>
 {
     public async Task<Result<SchemaVersionResponse, Conflict>> Handle(UploadSchemaVersionCommand command, CancellationToken cancellationToken)
@@ -44,6 +46,9 @@ public sealed class UploadSchemaVersionHandler(
         db.SchemaVersions.Add(version);
         audit.Write(AuditEventType.FormatChanged, "Добавлена версия формата", version.Name);
         await db.SaveChangesAsync(cancellationToken);
+
+        // Новая версия может дать подписи, которых не хватало в прежних.
+        schemas.InvalidateAll();
         logger.LogInformation("Загружена версия схемы {Version}", version.Name);
 
         return new SchemaVersionResponse(version.Id, version.Name, version.Major, version.Minor, version.IsActive, version.AddedAt, 0);

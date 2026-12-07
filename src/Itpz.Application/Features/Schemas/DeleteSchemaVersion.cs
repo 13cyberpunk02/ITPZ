@@ -43,7 +43,7 @@ public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog s
         await db.SchemaVersions.Where(candidate => candidate.Id == command.Id).ExecuteDeleteAsync(cancellationToken);
         audit.Write(AuditEventType.FormatChanged, "Удалена версия формата", $"{version.Major:D2}.{version.Minor:D2}");
         await db.SaveChangesAsync(cancellationToken);
-        schemas.Invalidate(command.Id);
+        schemas.InvalidateAll();
         templates.Invalidate(command.Id);
 
         return Result.Success;
