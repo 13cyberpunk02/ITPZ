@@ -176,7 +176,7 @@ public sealed class UpgradeService(
 
         var name = string.Concat((project.Code ?? project.Name).Select(symbol => Path.GetInvalidFileNameChars().Contains(symbol) ? '_' : symbol)).Trim();
 
-        return new FileDownload($"{name} ({backup.Major:D2}.{backup.Minor:D2}).xml", "application/xml", Encoding.UTF8.GetBytes(NoteXml.Serialize(NoteXml.Parse(backup.Content))));
+        return new FileDownload($"{name} ({backup.Major:D2}.{backup.Minor:D2}).xml", "application/xml", Encoding.UTF8.GetBytes(NoteXml.Export(backup.Content)));
     }
 
     /// <summary>Вернуть проект на прежнюю версию: записка - как была до перевода (правки после перевода не сохраняются).</summary>

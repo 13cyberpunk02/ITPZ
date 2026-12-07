@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Itpz.Tests.Infrastructure;
@@ -51,7 +52,33 @@ public sealed class ImportTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         var note = await client.GetStringAsync($"/api/workspaces/{id}/content/xml", Ct);
         Assert.Contains("ПЗ-Импорт", note);
-        Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", note);
+        Assert.StartsWith("<ExplanatoryNote xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xsi:noNamespaceSchemaLocation=\"explanatorynote-01-07.xsd\" SchemaVersion=\"01.07\">", note);
+    }
+
+    [Fact]
+    public async Task Resaving_an_imported_note_without_changes_keeps_it_byte_for_byte()
+    {
+        var client = await factory.UserAsync("imp-resave");
+        var xml = """
+            <ExplanatoryNote xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xsi:noNamespaceSchemaLocation="explanatorynote-01-07.xsd" SchemaVersion="01.07">
+              <ExplanatoryNoteNumber>ПЗ-1 </ExplanatoryNoteNumber>
+              <ExplanatoryNoteYear>2025</ExplanatoryNoteYear>
+            </ExplanatoryNote>
+            """.ReplaceLineEndings("\n");
+        var response = await ImportAsync(client, new UTF8Encoding(false).GetBytes(xml));
+        var id = (await response.JsonAsync()).GetProperty("id").GetString();
+
+        // Интерфейс присылает значения без пробелов по краям: неизменённое значение остаётся как было.
+        var root = await (await client.GetAsync($"/api/workspaces/{id}/content", Ct)).JsonAsync();
+        var saved = await client.PutAsJsonAsync($"/api/workspaces/{id}/content", new
+        {
+            fingerprint = root.GetProperty("fingerprint").GetString(),
+            items = new[] { new { name = "ExplanatoryNoteNumber", value = "ПЗ-1" }, new { name = "ExplanatoryNoteYear", value = "2025" } },
+        }, Http.Json, Ct);
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+
+        var note = await client.GetStringAsync($"/api/workspaces/{id}/content/xml", Ct);
+        Assert.Equal(xml, note);
     }
 
     [Theory]

@@ -23,7 +23,7 @@ public sealed class WorkspaceTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal("Петров ws-owner", workspace.GetProperty("owner").GetProperty("name").GetString());
         Assert.True(workspace.GetProperty("canEdit").GetBoolean());
         var xml = await (await owner.GetAsync($"/api/workspaces/{Id(workspace)}/content/xml", Ct)).Content.ReadAsStringAsync(Ct);
-        Assert.Contains("<ExplanatoryNote SchemaVersion=\"01.07\"", xml);
+        Assert.Contains("xsi:noNamespaceSchemaLocation=\"explanatorynote-01-07.xsd\" SchemaVersion=\"01.07\"", xml);
     }
 
     [Fact]

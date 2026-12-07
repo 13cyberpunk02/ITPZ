@@ -87,11 +87,15 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
         }
         else if (definition.Text is not null)
         {
-            element.Value = changes.Text?.Trim() ?? string.Empty;
+            element.Value = Unchanged(element.Value, changes.Text) ?? changes.Text?.Trim() ?? string.Empty;
         }
 
         return element;
     }
+
+    /// <summary>Прежнее значение, если новое отличается от него только пробелами по краям.</summary>
+    private static string? Unchanged(string? before, string? after) =>
+        before is not null && after is not null && before.Trim().Length > 0 && before.Trim() == after.Trim() ? before : null;
 
     private static ValidationFailed? SetAttributes(XElement element, ComplexDef definition, Dictionary<string, string?> values)
     {
@@ -102,7 +106,7 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
                 return ValidationFailed.For($"attributes.{name}", $"У раздела нет атрибута «{name}»");
             }
 
-            var text = attribute.FixedValue ?? value?.Trim();
+            var text = attribute.FixedValue ?? Unchanged(element.Attribute(name)?.Value, value) ?? value?.Trim();
             element.SetAttributeValue(name, string.IsNullOrEmpty(text) ? null : text);
         }
 
@@ -117,6 +121,10 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
     {
         var order = SchemaOrder.Slots(definition);
         var built = new List<(int Order, XElement Element)>();
+
+        // Прежние значения полей: неизменённое значение сохраняется как было, даже с пробелами по краям -
+        // пересохранение раздела не должно менять в записке то, чего человек не трогал.
+        var previous = element.Elements().Where(child => !child.HasElements).GroupBy(child => child.Name.LocalName).ToDictionary(group => group.Key, group => group.Select(child => child.Value).ToList());
 
         for (var index = 0; index < items.Count; index++)
         {
@@ -147,7 +155,14 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
             }
             else if (!string.IsNullOrWhiteSpace(item.Value))
             {
-                built.Add((order[child.Name], new XElement(child.Name, child.FixedValue ?? item.Value.Trim())));
+                var kept = previous.TryGetValue(child.Name, out var values) ? values.FirstOrDefault(value => value.Trim() == item.Value.Trim()) : null;
+
+                if (kept is not null)
+                {
+                    values!.Remove(kept);
+                }
+
+                built.Add((order[child.Name], new XElement(child.Name, child.FixedValue ?? kept ?? item.Value.Trim())));
             }
         }
 

@@ -60,7 +60,7 @@ public sealed class OutputTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal(["ИТ-01.xml", "ИРД/Задание.pdf", "ИРД/Задание.pdf.sig"], zip.Entries.Select(entry => entry.FullName));
         Assert.Equal(pdf, Read(zip.GetEntry("ИРД/Задание.pdf")!));
         var noteXml = Encoding.UTF8.GetString(Read(zip.GetEntry("ИТ-01.xml")!));
-        Assert.StartsWith("<?xml version=\"1.0\" encoding=\"utf-8\"?>", noteXml);
+        Assert.StartsWith("<ExplanatoryNote xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" xsi:noNamespaceSchemaLocation=\"explanatorynote-01-07.xsd\" SchemaVersion=\"01.07\">", noteXml);
         Assert.Contains("ПЗ-77", noteXml);
 
         using var full = new ZipArchive(new MemoryStream(await client.GetByteArrayAsync($"/api/workspaces/{id}/package?all=true", Ct)));

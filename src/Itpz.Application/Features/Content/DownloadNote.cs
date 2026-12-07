@@ -29,10 +29,9 @@ public sealed class DownloadNoteHandler(IAppDbContext db, WorkspaceAccess access
         audit.Write(AuditEventType.Downloaded, "Скачан XML записки", project.Name);
         await db.SaveChangesAsync(cancellationToken);
 
-        // PostgreSQL не хранит XML-объявление - выгружаемый файл получает его заново (с кодировкой UTF-8).
         var name = string.Concat((project.Code ?? project.Name).Select(symbol => Path.GetInvalidFileNameChars().Contains(symbol) ? '_' : symbol)).Trim();
 
-        return new FileDownload($"{name}.xml", "application/xml", Encoding.UTF8.GetBytes(NoteXml.Serialize(NoteXml.Parse(project.Note.Content))));
+        return new FileDownload($"{name}.xml", "application/xml", Encoding.UTF8.GetBytes(NoteXml.Export(project.Note.Content)));
     }
 }
 

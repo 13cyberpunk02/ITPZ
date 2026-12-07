@@ -34,6 +34,48 @@ public static class NoteXml
         return builder.ToString();
     }
 
+    private static readonly XNamespace Xsi = "http://www.w3.org/2001/XMLSchema-instance";
+    private static readonly XNamespace Xsd = "http://www.w3.org/2001/XMLSchema";
+
+    /// <summary>
+    /// Записка для выгрузки - в том виде, в каком её сдают: без XML-объявления, у корня
+    /// xmlns:xsi, xmlns:xsd, xsi:noNamespaceSchemaLocation="explanatorynote-01-07.xsd" (по версии схемы),
+    /// затем SchemaVersion и остальные атрибуты; отступ - два пробела.
+    /// </summary>
+    public static string Export(string content)
+    {
+        var document = Parse(content);
+
+        if (document.Root is { } root)
+        {
+            var own = root.Attributes().Where(attribute => !attribute.IsNamespaceDeclaration && attribute.Name != Xsi + "noNamespaceSchemaLocation").ToList();
+            var version = root.Attribute("SchemaVersion")?.Value.Trim();
+            var location = version is { Length: > 0 } ? $"explanatorynote-{version.Replace('.', '-')}.xsd" : root.Attribute(Xsi + "noNamespaceSchemaLocation")?.Value;
+
+            root.RemoveAttributes();
+            root.Add(new XAttribute(XNamespace.Xmlns + "xsi", Xsi.NamespaceName), new XAttribute(XNamespace.Xmlns + "xsd", Xsd.NamespaceName));
+
+            if (location is not null)
+            {
+                root.Add(new XAttribute(Xsi + "noNamespaceSchemaLocation", location));
+            }
+
+            root.Add(own.Where(attribute => attribute.Name == "SchemaVersion"));
+            root.Add(own.Where(attribute => attribute.Name != "SchemaVersion"));
+        }
+
+        var builder = new StringBuilder();
+        var settings = new XmlWriterSettings { Indent = true, IndentChars = "  ", NewLineChars = "\n", NewLineHandling = NewLineHandling.None, OmitXmlDeclaration = true, Encoding = new UTF8Encoding(false) };
+
+        using (var writer = new Utf8StringWriter(builder))
+        using (var xml = XmlWriter.Create(writer, settings))
+        {
+            document.Root?.Save(xml);
+        }
+
+        return builder.ToString();
+    }
+
     /// <summary>Адрес раздела в виде XPath с номерами: /ExplanatoryNote[1]/ProjectDecisionDocuments[1]/Document[2].</summary>
     public static string PathOf(XElement element) => string.Concat(
         element.AncestorsAndSelf().Reverse().Select(step =>

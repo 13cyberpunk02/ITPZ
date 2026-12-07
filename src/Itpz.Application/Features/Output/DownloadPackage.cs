@@ -49,7 +49,7 @@ public sealed class DownloadPackageHandler(IAppDbContext db, WorkspaceAccess acc
         await db.SaveChangesAsync(cancellationToken);
 
         var baseName = SafeName(project.Code ?? project.Name);
-        var note = Encoding.UTF8.GetBytes(NoteXml.Serialize(NoteXml.Parse(project.Note.Content)));
+        var note = Encoding.UTF8.GetBytes(NoteXml.Export(project.Note.Content));
         var entries = files
             .SelectMany(file => file.Signatures.Select(signature => (Path: FileNames.Combine(file.RelativePath, signature.Name), Key: signature.StorageKey)).Prepend((file.Path, file.StorageKey)))
             .ToList();
