@@ -97,13 +97,17 @@
   color: var(--tui-text-secondary);
 }
 
+// Колонки сеток - minmax(0, 1fr): длинное значение (например, код типа документа в списке) не растягивает
+// раздел шире карточки, поле остаётся внутри своих отступов и обрезается многоточием.
 .blocks {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
 .group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
   padding: 1rem;
   border: 1px solid var(--tui-border-normal);
@@ -241,7 +245,9 @@
 
 .choice {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+  min-inline-size: 0; // fieldset по умолчанию не сжимается уже содержимого
   margin: 0;
   padding: 1rem;
   border: 1px dashed var(--tui-border-normal);
@@ -324,6 +330,7 @@
 // Вид «Документ»: вложенные разделы - карточки на месте. Линия слева показывает вложенность.
 .cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.625rem;
   margin: 0.5rem 0;
 }
@@ -335,8 +342,10 @@
   scroll-margin-top: 1rem;
   transition: border-color 0.2s, box-shadow 0.2s;
 
+  // Раскрытая карточка - на светло-сером фоне: белые поля явно лежат внутри неё, а не на странице.
   &_open {
     border-left: 3px solid var(--tui-background-accent-1);
+    background: var(--tui-background-neutral-1);
     box-shadow: var(--tui-shadow-small);
   }
 
@@ -369,7 +378,9 @@
     cursor: pointer;
   }
 
-  &_single &__toggle {
+  // Только свои заголовок и тело (>), а не вложенных карточек: иначе документы внутри одиночного раздела
+  // теряют отступ справа и поля упираются в рамку.
+  &_single > &__head &__toggle {
     padding: 0.25rem 0.5rem;
     color: var(--tui-text-secondary);
     font: var(--tui-typography-body-s);
@@ -395,7 +406,7 @@
     white-space: nowrap;
   }
 
-  &_single &__title {
+  &_single > &__head &__title {
     font-weight: 400;
   }
 
@@ -405,10 +416,11 @@
   }
 
   &__body {
-    padding: 0 1rem 1rem 1.25rem;
+    min-width: 0;
+    padding: 0.25rem 1.25rem 1.25rem;
   }
 
-  &_single &__body {
+  &_single > &__body {
     padding: 0.25rem 0 0.25rem 1rem;
   }
 }
