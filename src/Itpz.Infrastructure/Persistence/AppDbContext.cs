@@ -16,6 +16,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<NoteDocument> NoteDocuments => Set<NoteDocument>();
 
+    public DbSet<NoteBackup> NoteBackups => Set<NoteBackup>();
+
     public DbSet<ValidationError> ValidationErrors => Set<ValidationError>();
 
     public DbSet<ProjectFile> ProjectFiles => Set<ProjectFile>();

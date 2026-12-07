@@ -21,7 +21,13 @@ public sealed class DeleteSchemaVersionHandler(IAppDbContext db, SchemaCatalog s
     {
         var version = await db.SchemaVersions
             .Where(candidate => candidate.Id == command.Id)
-            .Select(candidate => new { candidate.Major, candidate.Minor, Projects = db.Projects.Count(project => project.SchemaVersionId == candidate.Id) })
+            // Проекты, переведённые с этой версии, тоже на ней: к ней их можно вернуть.
+            .Select(candidate => new
+            {
+                candidate.Major,
+                candidate.Minor,
+                Projects = db.Projects.Count(project => project.SchemaVersionId == candidate.Id || (project.Backup != null && project.Backup.SchemaVersionId == candidate.Id)),
+            })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (version is null)

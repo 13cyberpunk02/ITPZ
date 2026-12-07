@@ -51,6 +51,38 @@ export interface Workspace {
   readonly errorCount: number;
   readonly canEdit: boolean;
   readonly canManage: boolean;
+  /** Версия формата до последнего перевода, пока его можно отменить. */
+  readonly upgradedFrom: WorkspaceFormat | null;
+}
+
+export interface WorkspaceFormat {
+  readonly id: number;
+  readonly version: string;
+}
+
+/** Значение, которому нет места в новой версии формата. */
+export interface LostValue {
+  readonly path: string;
+  readonly where: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface UpgradePreview {
+  readonly from: WorkspaceFormat;
+  readonly to: WorkspaceFormat;
+  readonly moved: number;
+  readonly lost: readonly LostValue[];
+  readonly renamed: readonly string[];
+  readonly errorsBefore: number;
+  readonly errorsAfter: number;
+}
+
+export interface UpgradeBackup {
+  readonly from: WorkspaceFormat;
+  readonly createdAt: string;
+  readonly moved: number;
+  readonly lost: readonly LostValue[];
 }
 
 export interface WorkspaceFields {

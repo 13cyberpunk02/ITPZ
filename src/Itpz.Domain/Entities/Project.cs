@@ -29,6 +29,9 @@ public sealed class Project
 
     public NoteDocument Note { get; set; } = null!;
 
+    /// <summary>Записка до последнего перевода на другую версию формата; null - не переводился или отметка снята.</summary>
+    public NoteBackup? Backup { get; set; }
+
     public DateTimeOffset CreatedAt { get; init; }
 
     public DateTimeOffset UpdatedAt { get; set; }

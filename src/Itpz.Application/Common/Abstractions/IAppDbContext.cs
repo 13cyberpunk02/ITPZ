@@ -16,6 +16,8 @@ public interface IAppDbContext
 
     DbSet<NoteDocument> NoteDocuments { get; }
 
+    DbSet<NoteBackup> NoteBackups { get; }
+
     DbSet<ValidationError> ValidationErrors { get; }
 
     DbSet<ProjectFile> ProjectFiles { get; }

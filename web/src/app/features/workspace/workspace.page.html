@@ -11,6 +11,11 @@
           }
           <span>{{ types[project.type] }}</span>
           <span>формат {{ project.format.version }}</span>
+          @if (project.canEdit && newerFormats()[0]; as newer) {
+            <button type="button" class="newer" (click)="upgrade(project)">
+              <tui-icon icon="@tui.sparkles" /> есть версия {{ newer.version }}
+            </button>
+          }
           @if (project.owner.id !== me()?.id) {
             <span class="owner"><tui-icon icon="@tui.user-round" />{{ project.owner.name }}</span>
           }
@@ -83,6 +88,9 @@
                   }
                 }
               }
+              @if (project.canEdit && otherFormats().length > 0) {
+                <button tuiOption type="button" role="menuitem" iconStart="@tui.arrow-up-right" (click)="upgrade(project)">Перевести на другую версию формата</button>
+              }
               <button tuiOption type="button" role="menuitem" iconStart="@tui.user-round-pen" (click)="transfer(project)">Передать другому участнику</button>
               <button tuiOption type="button" role="menuitem" iconStart="@tui.trash-2" (click)="trash(project)">В корзину</button>
             </tui-data-list>
@@ -104,7 +112,40 @@
       </a>
     </tui-tabs>
 
-    <router-outlet />
+    @if (project.upgradedFrom; as previous) {
+      <section class="upgraded" aria-label="Перевод на новую версию формата">
+        <tui-icon icon="@tui.arrow-up-right" class="upgraded__icon" />
+        <div class="upgraded__text">
+          <strong>Проект переведён с формата {{ previous.version }} на {{ project.format.version }}.</strong>
+          @if (backup.value(); as info) {
+            @if (info.lost.length === 0) {
+              <span>Все значения перенесены ({{ info.moved }}).</span>
+            } @else {
+              <span>Перенесено значений: {{ info.moved }}. Не нашлось места в новой версии: {{ info.lost.length }} - они остались в прежней записке.</span>
+              <details class="upgraded__lost">
+                <summary>Показать, что не перенеслось</summary>
+                <ul>
+                  @for (item of info.lost; track item.path) {
+                    <li><span class="upgraded__where">{{ item.where }} › {{ item.label }}:</span> {{ item.value }}</li>
+                  }
+                </ul>
+              </details>
+            }
+          }
+        </div>
+        <div class="upgraded__actions">
+          <a tuiButton appearance="secondary" size="s" iconStart="@tui.download" [href]="upgradeNoteUrl(project.id)">Прежняя записка</a>
+          @if (project.canEdit) {
+            <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.undo-2" (click)="revertUpgrade(project, previous.version)">Вернуть {{ previous.version }}</button>
+          }
+          @if (project.canManage) {
+            <button tuiIconButton type="button" appearance="flat" size="s" iconStart="@tui.x" (click)="dismissUpgrade(project)">Убрать отметку</button>
+          }
+        </div>
+      </section>
+    }
+
+    <router-outlet (activate)="page = $event" />
   } @else if (notFound()) {
     <app-lost-state heading="Проект не найден" text="Возможно, он удалён или у вас нет к нему доступа. Если проект нужен, попросите владельца открыть его или передать вам.">
       <a tuiButton routerLink="/projects" size="m" iconStart="@tui.folder-open">К списку проектов</a>

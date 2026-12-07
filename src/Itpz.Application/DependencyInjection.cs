@@ -42,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<CheckRunner>();
         services.AddScoped<FileStore>();
         services.AddScoped<NoteWriter>();
+        services.AddScoped<Features.Upgrades.UpgradeService>();
         services.AddSingleton<SchemaVersionImporter>();
 
         // Обработчики команд и запросов регистрируются как есть: endpoint получает свой обработчик напрямую.

@@ -33,6 +33,11 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasForeignKey<NoteDocument>(note => note.ProjectId)
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasOne(project => project.Backup)
+            .WithOne(backup => backup.Project)
+            .HasForeignKey<NoteBackup>(backup => backup.ProjectId)
+            .OnDelete(DeleteBehavior.Cascade);
+
         builder.HasMany(project => project.ValidationErrors)
             .WithOne(error => error.Project)
             .HasForeignKey(error => error.ProjectId)

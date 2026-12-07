@@ -11,6 +11,7 @@ public sealed record WorkspaceFormat(int Id, string Version);
 /// <param name="ErrorCount">Ошибок при последней проверке (0 - если не проверялся или ошибок нет, см. ValidatedAt).</param>
 /// <param name="CanEdit">Можно менять данные и записку.</param>
 /// <param name="CanManage">Можно завершать, удалять в корзину, открывать доступ.</param>
+/// <param name="UpgradedFrom">Версия формата до последнего перевода, пока его можно отменить; null - не переводился.</param>
 public sealed record WorkspaceResponse(
     Guid Id,
     string Name,
@@ -27,7 +28,8 @@ public sealed record WorkspaceResponse(
     DateTimeOffset? DeletedAt,
     int ErrorCount,
     bool CanEdit = false,
-    bool CanManage = false)
+    bool CanManage = false,
+    WorkspaceFormat? UpgradedFrom = null)
 {
     public static readonly Expression<Func<Project, WorkspaceResponse>> Projection = project => new WorkspaceResponse(
         project.Id,
@@ -45,5 +47,8 @@ public sealed record WorkspaceResponse(
         project.DeletedAt,
         project.ValidationErrors.Count(),
         false,
-        false);
+        false,
+        project.Backup == null
+            ? null
+            : new WorkspaceFormat(project.Backup.SchemaVersionId, project.Backup.SchemaVersion.Major.ToString("00") + "." + project.Backup.SchemaVersion.Minor.ToString("00")));
 }

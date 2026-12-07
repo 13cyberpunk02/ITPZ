@@ -17,6 +17,8 @@ import {
   Signature,
   UploadState,
   User,
+  UpgradeBackup,
+  UpgradePreview,
   UserRole,
   UserSettings,
   Workspace,
@@ -115,6 +117,31 @@ export class WorkspacesApi {
 
   trash(id: string): Promise<unknown> {
     return firstValueFrom(this.http.post(`/api/workspaces/${id}/trash`, null));
+  }
+
+  /** Что будет при переводе на другую версию формата (ничего не меняет). */
+  upgradePreview(id: string, formatId: number): Promise<UpgradePreview> {
+    return firstValueFrom(this.http.get<UpgradePreview>(`/api/workspaces/${id}/upgrade/preview`, { params: { formatId } }));
+  }
+
+  upgrade(id: string, formatId: number): Promise<Workspace> {
+    return firstValueFrom(this.http.post<Workspace>(`/api/workspaces/${id}/upgrade`, { formatId }));
+  }
+
+  upgradeBackup(id: string): Promise<UpgradeBackup> {
+    return firstValueFrom(this.http.get<UpgradeBackup>(`/api/workspaces/${id}/upgrade`));
+  }
+
+  revertUpgrade(id: string): Promise<Workspace> {
+    return firstValueFrom(this.http.post<Workspace>(`/api/workspaces/${id}/upgrade/revert`, null));
+  }
+
+  dismissUpgrade(id: string): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/workspaces/${id}/upgrade`));
+  }
+
+  upgradeNoteUrl(id: string): string {
+    return `/api/workspaces/${id}/upgrade/note`;
   }
 
   restore(id: string): Promise<unknown> {

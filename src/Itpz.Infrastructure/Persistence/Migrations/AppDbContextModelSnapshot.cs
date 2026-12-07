@@ -16,7 +16,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261207062247_UserSettings";
+    public override string LastMigrationId => "20261207073422_NoteBackups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -176,6 +176,47 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                     .HasDatabaseName("ix_file_signatures_storage_key");
 
                 b.ToTable("file_signatures");
+            });
+
+        modelBuilder.Entity("Itpz.Domain.Entities.NoteBackup", b =>
+            {
+                b.Property<Guid>("ProjectId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("project_id");
+
+                b.Property<string>("Content")
+                    .IsRequired()
+                    .HasColumnType("xml")
+                    .HasColumnName("content");
+
+                b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("created_at");
+
+                b.Property<Guid>("CreatedById")
+                    .HasColumnType("uuid")
+                    .HasColumnName("created_by_id");
+
+                b.Property<string>("Lost")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("lost");
+
+                b.Property<int>("Moved")
+                    .HasColumnType("integer")
+                    .HasColumnName("moved");
+
+                b.Property<int>("SchemaVersionId")
+                    .HasColumnType("integer")
+                    .HasColumnName("schema_version_id");
+
+                b.HasKey("ProjectId")
+                    .HasName("pk_note_backups");
+
+                b.HasIndex("SchemaVersionId")
+                    .HasDatabaseName("ix_note_backups_schema_version_id");
+
+                b.ToTable("note_backups");
             });
 
         modelBuilder.Entity("Itpz.Domain.Entities.NoteDocument", b =>
@@ -642,6 +683,27 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("File");
             });
 
+        modelBuilder.Entity("Itpz.Domain.Entities.NoteBackup", b =>
+            {
+                b.HasOne("Itpz.Domain.Entities.Project", "Project")
+                    .WithOne("Backup")
+                    .HasForeignKey("Itpz.Domain.Entities.NoteBackup", "ProjectId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_backups_projects_project_id");
+
+                b.HasOne("Itpz.Domain.Entities.SchemaVersion", "SchemaVersion")
+                    .WithMany()
+                    .HasForeignKey("SchemaVersionId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired()
+                    .HasConstraintName("fk_note_backups_schema_versions_schema_version_id");
+
+                b.Navigation("Project");
+
+                b.Navigation("SchemaVersion");
+            });
+
         modelBuilder.Entity("Itpz.Domain.Entities.NoteDocument", b =>
             {
                 b.HasOne("Itpz.Domain.Entities.Project", "Project")
@@ -725,6 +787,8 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Itpz.Domain.Entities.Project", b =>
             {
+                b.Navigation("Backup");
+
                 b.Navigation("Files");
 
                 b.Navigation("Note")
