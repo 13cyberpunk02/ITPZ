@@ -65,6 +65,9 @@
 }
 
 .panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   place-items: center;
   padding: 2rem;
@@ -73,8 +76,13 @@
 .card {
   display: grid;
   gap: 1rem;
+  position: relative;
   width: min(100%, 26rem);
   background: var(--tui-background-base);
+  // Форма - лист поверх чертежа.
+  box-shadow:
+    0 0 0 1px rgb(47 75 176 / 8%),
+    0 1.5rem 3rem -1rem rgb(27 42 102 / 25%);
 }
 
 .error {

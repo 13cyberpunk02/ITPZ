@@ -7,11 +7,12 @@ import { TuiCardLarge, TuiHeader } from '@taiga-ui/layout';
 import { toProblem } from '../../core/api/problem';
 import { SessionStore } from '../../core/auth/session.store';
 import { Embers } from '../../shared/brand/embers';
+import { Blueprint } from './blueprint';
 import { FlameMark } from '../../shared/brand/flame-mark';
 
 @Component({
   selector: 'app-login-page',
-  imports: [Embers, FlameMark, ReactiveFormsModule, TuiButton, TuiButtonLoading, TuiCardLarge, TuiError, TuiHeader, TuiIcon, TuiInput, TuiPassword, TuiTitle],
+  imports: [Blueprint, Embers, FlameMark, ReactiveFormsModule, TuiButton, TuiButtonLoading, TuiCardLarge, TuiError, TuiHeader, TuiIcon, TuiInput, TuiPassword, TuiTitle],
   templateUrl: './login.page.html',
   styleUrl: './login.page.scss',
 })

@@ -1,0 +1,277 @@
+// Чертёжный лист: синие линии в тон левой панели, бледные - форма входа остаётся главной.
+:host {
+  --ink: rgb(47 75 176 / 38%);
+  --ink-strong: rgb(47 75 176 / 55%);
+  --supply: rgb(214 69 65 / 55%);
+  --return: rgb(47 105 210 / 55%);
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  // Миллиметровка: мелкая клетка и крупная через пять.
+  background:
+    linear-gradient(rgb(47 75 176 / 7%) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(90deg, rgb(47 75 176 / 7%) 1px, transparent 1px) 0 0 / 60px 60px,
+    linear-gradient(rgb(47 75 176 / 3.5%) 1px, transparent 1px) 0 0 / 12px 12px,
+    linear-gradient(90deg, rgb(47 75 176 / 3.5%) 1px, transparent 1px) 0 0 / 12px 12px,
+    #fbfcff;
+  font-family: 'GOST type A', 'ISOCPEUR', 'Arial Narrow', Arial, sans-serif;
+  font-style: italic;
+}
+
+// Рамка листа: слева поле под подшивку.
+.frame {
+  position: absolute;
+  inset: 1rem 1rem 1rem 3rem;
+  border: 1.5px solid var(--ink-strong);
+}
+
+.plan {
+  position: absolute;
+  inset: 2.5rem 2rem 10.5rem 4.5rem;
+  width: calc(100% - 6.5rem);
+  height: calc(100% - 13rem);
+}
+
+.stamp {
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  width: min(460px, 32vw, calc(100% - 4rem));
+  height: auto;
+  background: #fbfcff;
+}
+
+svg {
+  overflow: visible;
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stamp {
+  stroke: var(--ink-strong);
+  stroke-width: 0.45;
+
+  .thin {
+    stroke-width: 0.25;
+  }
+}
+
+.walls {
+  stroke: var(--ink-strong);
+  stroke-width: 1.6;
+}
+
+.thin {
+  stroke-width: 0.8;
+}
+
+.bold {
+  stroke-width: 3;
+  stroke: var(--ink-strong);
+}
+
+// Оси - штрихпунктир.
+.axes line {
+  stroke-width: 0.7;
+  stroke-dasharray: 18 4 2 4;
+}
+
+.bubble {
+  stroke-width: 0.9;
+  fill: #fbfcff;
+}
+
+text {
+  fill: var(--ink-strong);
+  stroke: none;
+  text-anchor: middle;
+}
+
+.label {
+  font-size: 14px;
+}
+
+.note {
+  font-size: 10px;
+}
+
+.room {
+  font-size: 12px;
+
+  &.title {
+    font-size: 15px;
+  }
+}
+
+.stamp-text {
+  .xs {
+    font-size: 2.3px;
+  }
+
+  .sm {
+    font-size: 3px;
+  }
+
+  .md {
+    font-size: 4.2px;
+  }
+
+  .lg {
+    font-size: 5px;
+  }
+
+  .start {
+    text-anchor: start;
+  }
+}
+
+.sign {
+  stroke: rgb(30 42 90 / 55%);
+  stroke-width: 0.35;
+}
+
+.supply {
+  stroke: var(--supply);
+  stroke-width: 2;
+}
+
+.return {
+  stroke: var(--return);
+  stroke-width: 2;
+}
+
+.pipe-label {
+  font-size: 9px;
+}
+
+// Поток по трубам - бегущие светлые штрихи поверх линии.
+.flow {
+  stroke: rgb(255 255 255 / 85%);
+  stroke-width: 1;
+  stroke-dasharray: 6 14;
+  opacity: 0;
+}
+
+.cursor {
+  stroke: rgb(30 42 90 / 45%);
+  stroke-width: 0.8;
+  transition: transform 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+
+  .pick {
+    stroke-width: 1;
+  }
+
+  // Значок привязки появляется, когда курсор «прилипает» к точке.
+  .snap {
+    stroke: #e0a800;
+    stroke-width: 2;
+    animation: snap 2.6s ease-in-out infinite;
+  }
+
+  .readout {
+    rect {
+      fill: rgb(30 42 90 / 72%);
+      stroke: none;
+    }
+
+    text {
+      fill: #fff;
+      font-family: Consolas, 'Courier New', monospace;
+      font-size: 10px;
+      font-style: normal;
+      text-anchor: start;
+    }
+  }
+}
+
+@keyframes snap {
+  0%, 50% {
+    opacity: 0;
+  }
+
+  60%, 92% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  // Вычерчивание, как на плоттере: каждая линия прорисовывается от начала до конца.
+  .d {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: plot 1.3s cubic-bezier(0.45, 0, 0.25, 1) var(--d, 0s) forwards;
+  }
+
+  .frame {
+    animation: appear 0.8s ease-out both;
+  }
+
+  .axes,
+  text {
+    animation: appear 0.9s ease-out 0.3s both;
+  }
+
+  .dims text,
+  .marks text,
+  .equipment text,
+  .pipes text {
+    animation-delay: 2.2s;
+  }
+
+  .stamp-text text {
+    animation-delay: 1s;
+  }
+
+  .flow {
+    animation:
+      appear 0.6s ease-out 3.2s forwards,
+      flow 1.6s linear infinite;
+  }
+
+  .flow.return {
+    animation-direction: normal, reverse;
+  }
+}
+
+@keyframes plot {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+// На узком экране - только сетка и рамка: план и штамп не помещаются рядом с формой.
+@media (max-width: 40rem) {
+  .plan,
+  .stamp {
+    display: none;
+  }
+
+  .frame {
+    inset: 0.5rem 0.5rem 0.5rem 1.5rem;
+  }
+}
