@@ -87,9 +87,12 @@ jobs:
       - name: Сборка образов и запуск системы
         run: |
           set -o pipefail
-          docker compose up -d --build --wait --wait-timeout 300 2>&1 | tee compose-up.log || {
-            # Причина сбоя - в аннотации, чтобы была видна прямо на странице запуска.
-            tail -n 20 compose-up.log | tr -d '\r' | sed 's/^/::error title=docker compose up::/'
+          up() { docker compose up -d --build --wait --wait-timeout 300 2>&1 | tee compose-up.log; }
+          # Сбой сети при скачивании пакетов не должен ронять запуск: одна повторная попытка (слои уже в кэше).
+          up || { echo "Повторная попытка"; sleep 15; up; } || {
+            # Причина сбоя - одной аннотацией (GitHub показывает не больше 10 на шаг), видна прямо на странице запуска.
+            msg=$( { grep -iE 'npm error|error|failed' compose-up.log | tail -n 15; echo '---'; tail -n 25 compose-up.log; } | tr -d '\r' | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=docker compose up::$msg"
             exit 1
           }
 
