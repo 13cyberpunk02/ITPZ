@@ -50,6 +50,8 @@ export class NoteField {
   readonly showErrors = input(false);
   /** Ошибки последней проверки по номеру значения. */
   readonly serverErrors = input<readonly (string | null)[]>([]);
+  /** Подпись уже показана снаружи (элемент списка «Подзаголовок», «Текст») - над полем её не повторять. */
+  readonly hideLabel = input(false);
 
   protected readonly touched = signal<readonly boolean[]>([]);
 

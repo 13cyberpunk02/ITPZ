@@ -72,3 +72,13 @@
 .add {
   justify-self: start;
 }
+
+// Подпись для читалок экрана остаётся, на экране - нет.
+.head_hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

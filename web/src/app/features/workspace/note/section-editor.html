@@ -203,6 +203,82 @@
               }
             </section>
           }
+          @case ('list') {
+            <section class="group group_list" [attr.data-group]="block.key" [class.group_invalid]="problems().byGroup.has(block.key)" [attr.aria-label]="block.label">
+              <div class="group__head">
+                <h3>{{ block.label }}</h3>
+                @if (block.required) {
+                  <span class="required" title="Нужен хотя бы один">обязательно</span>
+                }
+              </div>
+
+              @for (entry of listEntries(block.key); track entry.uid; let i = $index, first = $first, last = $last) {
+                @let option = optionOf(block, entry.name);
+                <div class="entry-item" [attr.data-entry]="entry.uid">
+                  <div class="entry-item__head">
+                    <span class="entry-item__label">{{ option.element.label }}</span>
+                    @if (option.field === null && entry.title) {
+                      <span class="entry-item__title">{{ entry.title }}</span>
+                    }
+                    @if (canEdit()) {
+                      <span class="entry-item__tools">
+                        @if (listEntries(block.key).length > 1) {
+                          <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.arrow-up" [disabled]="first" (click)="moveInList(block.key, i, -1)">Выше</button>
+                          <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.arrow-down" [disabled]="last" (click)="moveInList(block.key, i, 1)">Ниже</button>
+                        }
+                        <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.trash-2" (click)="removeFromList(block, entry)">Удалить {{ option.element.label }}</button>
+                      </span>
+                    }
+                  </div>
+
+                  @if (option.field; as field) {
+                    <app-note-field
+                      [field]="field"
+                      [values]="[entry.value ?? '']"
+                      (valuesChange)="setListValue(block.key, entry, $event[0] ?? '')"
+                      [readonly]="!canEdit()"
+                      [showErrors]="showErrors()"
+                      [serverErrors]="entryErrors(block.key, entry)"
+                      [hideLabel]="true"
+                    />
+                  } @else if (entry.keep; as keep) {
+                    @if (expand()) {
+                      <div class="entry-item__body">
+                        <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (saved)="retitleEntry(block.key, keep, $event)" />
+                      </div>
+                    } @else {
+                      <button type="button" class="entry__open" (click)="navigate(keep)">
+                        <tui-icon icon="@tui.file-text" class="entry__icon" />
+                        <span class="entry__text">
+                          <span class="entry__label">{{ entry.title || 'Открыть' }}</span>
+                        </span>
+                        @if (entry.problemCount > 0) {
+                          <span tuiBadge appearance="negative" size="s">{{ entry.problemCount }}</span>
+                        }
+                        <tui-icon icon="@tui.chevron-right" class="entry__chevron" />
+                      </button>
+                    }
+                  } @else {
+                    <p class="group__empty">Сохраняется…</p>
+                  }
+                </div>
+              } @empty {
+                <p class="group__empty">Пока не добавлено</p>
+              }
+
+              @if (problems().byGroup.get(block.key); as problem) {
+                <p class="group__error" role="alert"><tui-icon icon="@tui.circle-alert" />{{ problem }}</p>
+              }
+
+              @if (canEdit()) {
+                <div class="group__adds">
+                  @for (option of block.options; track option.element.name) {
+                    <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.plus" (click)="addToList(block, option)">{{ option.element.label }}</button>
+                  }
+                </div>
+              }
+            </section>
+          }
           @case ('choice') {
             <fieldset class="choice" [attr.data-group]="block.key" [class.choice_invalid]="problems().byGroup.has(block.key)">
               <legend>

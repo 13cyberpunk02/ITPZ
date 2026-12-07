@@ -1,5 +1,5 @@
 @let f = field();
-<div class="head">
+<div class="head" [class.head_hidden]="hideLabel()">
   <span class="label" [id]="id(0) + '-label'">
     {{ f.label }}
     @if (f.required && !readonly()) {

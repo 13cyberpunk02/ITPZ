@@ -440,3 +440,54 @@
     border: none;
   }
 }
+
+// Повторяемый выбор: элементы в своём порядке, у каждого - подпись и кнопки «выше», «ниже», «удалить».
+.entry-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.375rem;
+  padding: 0.625rem 0.75rem 0.75rem;
+  border-left: 3px solid color-mix(in srgb, var(--tui-background-accent-1) 35%, transparent);
+  border-radius: 0 var(--tui-radius-m) var(--tui-radius-m) 0;
+  background: var(--tui-background-neutral-1);
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-height: 1.75rem;
+  }
+
+  &__label {
+    font: var(--tui-typography-body-s);
+    font-weight: 600;
+  }
+
+  &__title {
+    overflow: hidden;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__tools {
+    display: flex;
+    gap: 0.125rem;
+    margin-left: auto;
+  }
+
+  &__body {
+    padding-top: 0.25rem;
+  }
+}
+
+.group__adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}

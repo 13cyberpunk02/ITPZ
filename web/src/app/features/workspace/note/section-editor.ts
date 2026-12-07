@@ -19,8 +19,11 @@ import { NoteSession } from './note-session';
 import {
   Block,
   buildBlocks,
+  carryOver,
   findChild,
   initialState,
+  ListEntry,
+  ListOption,
   problemTarget,
   ROOT_LABEL,
   sameState,
@@ -73,6 +76,7 @@ export class SectionEditor {
   private readonly dialogs = inject(TuiDialogService);
   private readonly notifications = inject(TuiNotificationService);
   private readonly host = inject(ElementRef);
+  private uidCounter = 0;
   protected readonly session = inject(NoteSession);
   private readonly user = inject(SessionStore);
   private readonly autoSave = computed(() => this.user.settings().autoSave);
@@ -132,15 +136,21 @@ export class SectionEditor {
     const general: string[] = [];
     /** Куда прокручивать для каждой ошибки: ключ «адрес|текст» → селектор места в форме. */
     const places = new Map<string, string>();
-    if (!loaded) return { byField, byGroup: new Map<string, string>(), general, places };
+    if (!loaded) return { byField, byGroup: new Map<string, string>(), byEntry: new Map<string, string>(), general, places };
 
     const labels = new Map<string, string>();
     const groups = new Map<string, string>();
     const choices: { key: string; labels: string[] }[] = [];
+    const listNames = new Set<string>();
+    const byEntry = new Map<string, string>();
     const collect = (blocks: readonly Block[]): void => {
       for (const block of blocks) {
         if (block.kind === 'field') labels.set(`Не заполнено «${block.field.label}»`, block.field.key);
         if (block.kind === 'sections') groups.set(block.element.label, block.element.name);
+        if (block.kind === 'list') {
+          choices.push({ key: block.key, labels: block.options.map((option) => option.element.label) });
+          block.options.forEach((option) => listNames.add(option.element.name));
+        }
         if (block.kind === 'choice') {
           choices.push({ key: block.key, labels: block.options.map((option) => option.label) });
           block.options.forEach((option) => collect(option.blocks));
@@ -159,7 +169,10 @@ export class SectionEditor {
 
       const place = `${problem.path}|${problem.message}`;
 
-      if (target && fieldKeys.has(target.key)) {
+      if (target && listNames.has(target.key)) {
+        byEntry.set(`${target.key}[${target.index}]`, stripLabel(problem.message));
+        places.set(place, `[data-entry^="${CSS.escape(target.key)}:"]`);
+      } else if (target && fieldKeys.has(target.key)) {
         const list = byField.get(target.key) ?? [];
         list[target.index] = target.key === labels.get(problem.message) ? 'Заполните поле' : stripLabel(problem.message);
         byField.set(target.key, list);
@@ -171,7 +184,8 @@ export class SectionEditor {
       } else if (problem.path === loaded.node.path && problem.message.startsWith('Нужно заполнить одно из:')) {
         const choice = choices.find((candidate) => candidate.labels.some((label) => problem.message.includes(`«${label}»`)));
         if (choice) {
-          byGroup.set(choice.key, 'Выберите один из вариантов');
+          const list = loaded.blocks.some((block) => block.kind === 'list' && block.key === choice.key);
+          byGroup.set(choice.key, list ? 'Добавьте хотя бы один из вариантов' : 'Выберите один из вариантов');
           places.set(place, group(choice.key));
         } else {
           general.push(problem.message);
@@ -181,7 +195,7 @@ export class SectionEditor {
       }
     }
 
-    return { byField, byGroup, general, places };
+    return { byField, byGroup, byEntry, general, places };
   });
 
   /** Файловый раздел (имя файла + контрольная сумма): эти поля заполняются по загруженному файлу. */
@@ -385,9 +399,10 @@ export class SectionEditor {
     }, 50);
   }
 
-  private apply(node: ContentNode, schema: SchemaElement): void {
+  /** previous - состояние, которое сохранялось: выбранный вариант и пустые абзацы остаются на экране. */
+  private apply(node: ContentNode, schema: SchemaElement, previous?: SectionState): void {
     const blocks = buildBlocks(schema);
-    const state = initialState(blocks, node);
+    const state = previous ? carryOver(initialState(blocks, node), previous) : initialState(blocks, node);
     this.loaded.set({ node, schema, blocks });
     this.initial.set(state);
     this.state.set(state);
@@ -442,6 +457,77 @@ export class SectionEditor {
 
   protected selected(key: string): number {
     return this.state()?.choices[key] ?? -1;
+  }
+
+  protected listEntries(key: string): readonly ListEntry[] {
+    return this.state()?.lists[key] ?? [];
+  }
+
+  protected optionOf(block: Extract<Block, { kind: 'list' }>, name: string): ListOption {
+    return block.options.find((option) => option.element.name === name)!;
+  }
+
+  private updateList(key: string, change: (entries: readonly ListEntry[]) => readonly ListEntry[]): void {
+    this.state.update((state) => (state ? { ...state, lists: { ...state.lists, [key]: change(state.lists[key] ?? []) } } : state));
+  }
+
+  protected setListValue(key: string, entry: ListEntry, value: string): void {
+    this.updateList(key, (entries) => entries.map((candidate) => (candidate.uid === entry.uid ? { ...candidate, value } : candidate)));
+  }
+
+  /** Добавить элемент повторяемого выбора: абзац - пустым полем тут же, раздел - сохраняется и раскрывается. */
+  protected async addToList(block: Extract<Block, { kind: 'list' }>, option: ListOption): Promise<void> {
+    const uid = `${option.element.name}:new:${++this.uidCounter}`;
+    const entry: ListEntry = { uid, name: option.element.name, value: option.field ? '' : null, keep: null, title: null, problemCount: 0 };
+    this.updateList(block.key, (entries) => [...entries, entry]);
+
+    if (option.field) {
+      setTimeout(() => (this.host.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-entry="${CSS.escape(uid)}"] textarea, [data-entry="${CSS.escape(uid)}"] input`)?.focus());
+      return;
+    }
+
+    if (await this.save({ quiet: true })) {
+      const created = this.listEntries(block.key).find((candidate) => candidate.uid === uid);
+      if (!created?.keep) return;
+      if (this.expand()) this.session.go(created.keep, null, true);
+      else this.open.emit(created.keep);
+    }
+  }
+
+  protected moveInList(key: string, index: number, delta: number): void {
+    this.updateList(key, (entries) => {
+      const target = index + delta;
+      if (target < 0 || target >= entries.length) return entries;
+      const next = [...entries];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  protected async removeFromList(block: Extract<Block, { kind: 'list' }>, entry: ListEntry): Promise<void> {
+    const label = this.optionOf(block, entry.name).element.label;
+    const filled = entry.keep !== null || (entry.value ?? '').trim() !== '';
+    if (filled && !(await this.confirm(`Удалить «${label}»?`, entry.keep ? 'Раздел и всё, что в нём заполнено, будут удалены.' : 'Текст будет удалён.', 'Удалить'))) return;
+
+    this.updateList(block.key, (entries) => entries.filter((candidate) => candidate.uid !== entry.uid));
+    if (entry.keep) await this.save();
+  }
+
+  /** Вложенный раздел из списка сохранён: обновить подпись. */
+  protected retitleEntry(key: string, keep: string, node: ContentNode): void {
+    const title = node.trail.at(-1) ?? null;
+    const update = (state: SectionState | null): SectionState | null =>
+      state ? { ...state, lists: { ...state.lists, [key]: (state.lists[key] ?? []).map((entry) => (entry.keep === keep ? { ...entry, title } : entry)) } } : state;
+    this.initial.update(update);
+    this.state.update(update);
+  }
+
+  /** Ошибки проверки у абзаца списка: по имени элемента и его номеру среди одноимённых. */
+  protected entryErrors(key: string, entry: ListEntry): readonly string[] {
+    const entries = this.listEntries(key);
+    const index = entries.filter((candidate) => candidate.name === entry.name).indexOf(entry);
+    const message = this.problems().byEntry.get(`${entry.name}[${index}]`);
+    return message ? [message] : [];
   }
 
   /** Добавить вложенный раздел: сохраняется сразу и открывается для заполнения (в виде «Документ» - тут же, карточкой). */
@@ -540,11 +626,11 @@ export class SectionEditor {
     try {
       const node = await this.session.track(this.note.save(workspaceId, loaded.node.path, toChanges(loaded.blocks, state, loaded.node.fingerprint)));
       if (this.state() === state) {
-        this.apply(node, loaded.schema);
+        this.apply(node, loaded.schema, state);
       } else {
         // Пока шло сохранение, человек продолжил печатать: его новые правки остаются и уйдут следующим сохранением.
         this.loaded.set({ ...loaded, node });
-        this.initial.set(initialState(loaded.blocks, node));
+        this.initial.set(carryOver(initialState(loaded.blocks, node), state));
       }
       if (!options.quiet) this.showErrors.set(true);
       this.store.noteChanged();
@@ -609,6 +695,7 @@ function hasData(blocks: readonly Block[], state: SectionState): boolean {
   for (const block of visible(blocks, state.choices)) {
     if (block.kind === 'field' && (state.values[block.field.key] ?? []).some((value) => value.trim() !== '')) return true;
     if (block.kind === 'sections' && (state.sections[block.element.name] ?? []).some((entry) => entry.keep !== null)) return true;
+    if (block.kind === 'list' && (state.lists[block.key] ?? []).some((entry) => entry.keep !== null || (entry.value ?? '').trim() !== '')) return true;
   }
   return false;
 }

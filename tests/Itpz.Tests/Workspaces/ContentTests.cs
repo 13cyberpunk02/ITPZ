@@ -46,6 +46,31 @@ public sealed class ContentTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Repeated_choice_keeps_both_options_in_the_users_order()
+    {
+        var client = await factory.UserAsync("ct-repeat");
+        var id = (await client.CreateWorkspaceAsync()).GetProperty("id").GetString()!;
+        var root = await NodeAsync(client, id);
+
+        // Застройщик и технический заказчик - повторяемый выбор: можно оба, порядок - как задал пользователь.
+        var saved = await SaveAsync(client, id, "/ExplanatoryNote[1]", new
+        {
+            fingerprint = root.GetProperty("fingerprint").GetString(),
+            items = new object[]
+            {
+                new { name = "ExplanatoryNoteNumber", value = "ПЗ-1" },
+                new { name = "TechnicalCustomer" },
+                new { name = "Developer" },
+                new { name = "TechnicalCustomer" },
+            },
+        });
+
+        Assert.True(saved.StatusCode == HttpStatusCode.OK, await saved.Content.ReadAsStringAsync(Ct));
+        var names = (await saved.JsonAsync()).GetProperty("items").EnumerateArray().Select(item => item.GetProperty("name").GetString()).ToList();
+        Assert.Equal(["ExplanatoryNoteNumber", "TechnicalCustomer", "Developer", "TechnicalCustomer"], names);
+    }
+
+    [Fact]
     public async Task Nested_sections_get_titles_and_can_be_removed()
     {
         var client = await factory.UserAsync("ct-nested");

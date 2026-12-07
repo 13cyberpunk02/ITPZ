@@ -109,10 +109,13 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
         return null;
     }
 
-    /// <summary>Новый состав раздела в порядке схемы; порядок одинаковых элементов - как прислал клиент.</summary>
+    /// <summary>
+    /// Новый состав раздела в порядке схемы; порядок одинаковых элементов и элементов повторяемого выбора
+    /// (подзаголовки, абзацы, таблицы текстового блока) - как прислал клиент.
+    /// </summary>
     private static Result<List<XElement>, Error> BuildChildren(XElement element, ComplexDef definition, IReadOnlyList<ContentItemInput> items)
     {
-        var order = definition.Children.Select((child, index) => (child.Name, index)).ToDictionary(pair => pair.Name, pair => pair.index);
+        var order = SchemaOrder.Slots(definition);
         var built = new List<(int Order, XElement Element)>();
 
         for (var index = 0; index < items.Count; index++)
@@ -148,11 +151,13 @@ public sealed class SaveContentNodeHandler(NoteWriter writer) : ICommandHandler<
             }
         }
 
+        var limits = SchemaOrder.EffectiveMax(definition);
+
         foreach (var group in built.GroupBy(entry => entry.Element.Name.LocalName))
         {
             var child = definition.FindChild(group.Key)!;
 
-            if (child.MaxOccurs is { } max && group.Count() > max)
+            if (limits.GetValueOrDefault(group.Key, child.MaxOccurs) is { } max && group.Count() > max)
             {
                 return ValidationFailed.For("items", $"«{child.Label}» - не больше {max}");
             }

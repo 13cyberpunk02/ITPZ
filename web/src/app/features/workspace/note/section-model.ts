@@ -17,7 +17,30 @@ export interface FieldDef {
 export type Block =
   | { readonly kind: 'field'; readonly field: FieldDef }
   | { readonly kind: 'sections'; readonly element: ChildElement }
-  | { readonly kind: 'choice'; readonly key: string; readonly required: boolean; readonly options: readonly ChoiceOption[] };
+  | { readonly kind: 'choice'; readonly key: string; readonly required: boolean; readonly options: readonly ChoiceOption[] }
+  | { readonly kind: 'list'; readonly key: string; readonly required: boolean; readonly label: string; readonly options: readonly ListOption[] };
+
+/**
+ * Вариант повторяемого выбора (choice с maxOccurs > 1): таких элементов можно добавить сколько угодно
+ * и в любом порядке - например, и застройщика, и технического заказчика; подзаголовки, абзацы и таблицы.
+ */
+export interface ListOption {
+  readonly element: ChildElement;
+  /** Поле для простого элемента (абзац текста); null - вложенный раздел. */
+  readonly field: FieldDef | null;
+}
+
+/** Элемент списка повторяемого выбора в форме. */
+export interface ListEntry {
+  /** Устойчивый ключ для отрисовки: поле не теряет курсор, когда автосохранение обновляет раздел. */
+  readonly uid: string;
+  readonly name: string;
+  /** Значение простого элемента; null - вложенный раздел. */
+  readonly value: string | null;
+  readonly keep: string | null;
+  readonly title: string | null;
+  readonly problemCount: number;
+}
 
 export interface ChoiceOption {
   readonly label: string;
@@ -38,6 +61,7 @@ export interface SectionState {
   readonly values: Readonly<Record<string, readonly string[]>>;
   readonly choices: Readonly<Record<string, number>>;
   readonly sections: Readonly<Record<string, readonly SectionEntry[]>>;
+  readonly lists: Readonly<Record<string, readonly ListEntry[]>>;
 }
 
 const fieldOf = (element: ChildElement): FieldDef => ({
@@ -81,6 +105,22 @@ function blocksOf(particle: Particle, prefix: string, optional = false): Block[]
     case 'sequence':
       return particle.items.flatMap((item, index) => blocksOf(item, `${prefix}.${index}`, optional || particle.minOccurs === 0));
     case 'choice':
+      // Повторяемый выбор из отдельных элементов - список, куда можно добавлять любые варианты.
+      if ((particle.maxOccurs === null || particle.maxOccurs > 1) && particle.items.every((item) => item.kind === 'element')) {
+        const elements = particle.items.map((item) => (item as Extract<Particle, { kind: 'element' }>).element);
+        return [
+          {
+            kind: 'list',
+            key: prefix,
+            required: !optional && particle.minOccurs > 0,
+            label: elements.length <= 2 ? elements.map((element) => element.label).join(' и ') : 'Содержание',
+            options: elements.map((element) => ({
+              element,
+              field: element.isComplex || !element.value ? null : { ...fieldOf(element), required: false, max: 1 },
+            })),
+          },
+        ];
+      }
       return [
         {
           kind: 'choice',
@@ -131,6 +171,7 @@ export function initialState(blocks: readonly Block[], node: ContentNode): Secti
   const values: Record<string, string[]> = {};
   const choices: Record<string, number> = {};
   const sections: Record<string, SectionEntry[]> = {};
+  const lists: Record<string, ListEntry[]> = {};
   const present = new Set(node.items.map((item) => item.name));
 
   for (const block of walk(blocks)) {
@@ -151,10 +192,49 @@ export function initialState(blocks: readonly Block[], node: ContentNode): Secti
       case 'choice':
         choices[block.key] = block.options.findIndex((option) => option.names.some((name) => present.has(name)));
         break;
+      case 'list': {
+        const names = new Set(block.options.map((option) => option.element.name));
+        lists[block.key] = node.items
+          .filter((item) => names.has(item.name))
+          .map((item, index) => ({
+            uid: `${item.name}:${index}`,
+            name: item.name,
+            value: item.isSection ? null : (item.value ?? ''),
+            keep: item.isSection ? item.path : null,
+            title: item.title,
+            problemCount: item.problemCount,
+          }));
+        break;
+      }
     }
   }
 
-  return { values, choices, sections };
+  return { values, choices, sections, lists };
+}
+
+/**
+ * Состояние после сохранения с тем, что сервер не хранит: выбранный, но ещё не заполненный вариант
+ * и только что добавленные пустые абзацы. Без этого автосохранение сбрасывало бы выбор и пустые строки.
+ */
+export function carryOver(next: SectionState, previous: SectionState): SectionState {
+  const choices = { ...next.choices };
+  for (const [key, index] of Object.entries(previous.choices)) {
+    if ((choices[key] ?? -1) < 0 && index >= 0) choices[key] = index;
+  }
+
+  const lists: Record<string, readonly ListEntry[]> = { ...next.lists };
+  for (const [key, before] of Object.entries(previous.lists)) {
+    const after = next.lists[key] ?? [];
+    // На сервер уходят все, кроме пустых абзацев (новые разделы создаются при сохранении).
+    const stored = before.filter((entry) => !(entry.value !== null && entry.value.trim() === ''));
+    if (stored.length !== after.length) continue;
+
+    // Сохранённые - из ответа сервера (с прежними ключами отрисовки), пустые - на своих местах.
+    let cursor = 0;
+    lists[key] = before.map((entry) => (stored.includes(entry) ? { ...after[cursor++], uid: entry.uid } : entry));
+  }
+
+  return { ...next, choices, lists };
 }
 
 const toEntry = (item: ContentItem): SectionEntry => ({ name: item.name, keep: item.path, title: item.title, problemCount: item.problemCount });
@@ -196,6 +276,12 @@ export function toChanges(blocks: readonly Block[], state: SectionState, fingerp
       hasContent = true;
       for (const entry of state.sections[block.element.name] ?? []) {
         items.push({ name: entry.name, keep: entry.keep });
+      }
+    } else if (block.kind === 'list') {
+      hasContent = true;
+      for (const entry of state.lists[block.key] ?? []) {
+        if (entry.value === null) items.push({ name: entry.name, keep: entry.keep });
+        else if (entry.value.trim() !== '') items.push({ name: entry.name, value: entry.value });
       }
     } else {
       hasContent = true;

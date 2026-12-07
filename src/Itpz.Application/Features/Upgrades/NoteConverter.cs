@@ -129,6 +129,10 @@ public static class NoteConverter
     private static void CopyChildren(XElement source, ComplexDef? sourceType, ComplexDef target, XElement result, State state)
     {
         var pending = source.Elements().ToList();
+        var position = pending.Select((element, index) => (element, index)).ToDictionary(pair => pair.element, pair => pair.index);
+        var slots = SchemaOrder.Slots(target);
+        var limits = SchemaOrder.EffectiveMax(target);
+        var built = new List<(int Slot, int Position, XElement Element)>();
         var targets = target.Children.DistinctBy(child => child.Name).ToList();
         var byName = targets.ToDictionary(child => child.Name);
 
@@ -155,7 +159,7 @@ public static class NoteConverter
         {
             var oldNames = renames.Where(pair => pair.Value == definition).Select(pair => pair.Key).Append(definition.Name).ToHashSet();
             var matches = pending.Where(element => oldNames.Contains(element.Name.LocalName)).ToList();
-            var limit = definition.MaxOccurs ?? int.MaxValue;
+            var limit = limits.GetValueOrDefault(definition.Name, definition.MaxOccurs) ?? int.MaxValue;
 
             foreach (var (element, index) in matches.Select((element, index) => (element, index)))
             {
@@ -167,8 +171,14 @@ public static class NoteConverter
                     continue;
                 }
 
-                result.Add(Convert(element, sourceType?.FindChild(element.Name.LocalName), definition, state));
+                built.Add((slots[definition.Name], position[element], Convert(element, sourceType?.FindChild(element.Name.LocalName), definition, state)));
             }
+        }
+
+        // Порядок схемы; внутри повторяемого выбора (абзацы, таблицы) - как было в записке.
+        foreach (var entry in built.OrderBy(entry => entry.Slot).ThenBy(entry => entry.Position))
+        {
+            result.Add(entry.Element);
         }
 
         foreach (var element in pending)
