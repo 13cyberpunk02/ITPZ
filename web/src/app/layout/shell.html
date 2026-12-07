@@ -34,6 +34,7 @@
             <span tuiSubtitle>{{ current.login }} · {{ isAdmin() ? 'администратор' : 'пользователь' }}</span>
           </span>
         </div>
+        <a tuiOption role="menuitem" iconStart="@tui.settings" routerLink="/settings">Настройки</a>
         <button tuiOption type="button" role="menuitem" iconStart="@tui.key-round" (click)="changePassword()">Сменить пароль</button>
         <button tuiOption type="button" role="menuitem" [iconStart]="dark() ? '@tui.sun' : '@tui.moon'" (click)="toggleTheme()">
           {{ dark() ? 'Светлая тема' : 'Тёмная тема' }}

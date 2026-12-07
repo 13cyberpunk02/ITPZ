@@ -1,0 +1,220 @@
+.page {
+  max-width: 64rem;
+}
+
+.head {
+  margin-bottom: 1.5rem;
+}
+
+.card {
+  margin-bottom: 1.25rem;
+  padding: 1.5rem;
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-base);
+  box-shadow: var(--tui-shadow-small);
+
+  h2 {
+    margin: 0 0 1rem;
+    font: var(--tui-typography-heading-h6);
+  }
+}
+
+.views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.view {
+  display: grid;
+  align-content: start;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--tui-border-normal);
+  border-radius: var(--tui-radius-l);
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &:hover {
+    border-color: var(--tui-border-hover);
+  }
+
+  &_active {
+    border-color: var(--tui-background-accent-1);
+    box-shadow: 0 0 0 1px var(--tui-background-accent-1);
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  &__text {
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  &__fits {
+    display: flex;
+    gap: 0.375rem;
+    font: var(--tui-typography-body-s);
+
+    tui-icon {
+      flex-shrink: 0;
+      width: 1rem;
+      height: 1rem;
+      color: #d4a400;
+    }
+  }
+}
+
+// Миниатюры видов: схематичные блоки в цветах интерфейса.
+.preview {
+  --line: color-mix(in srgb, var(--tui-text-primary) 18%, transparent);
+  --soft: color-mix(in srgb, var(--tui-text-primary) 6%, transparent);
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  height: 7.5rem;
+  padding: 0.625rem;
+  overflow: hidden;
+  border-radius: var(--tui-radius-m);
+  background: var(--tui-background-base-alt);
+
+  &[data-view='Document'],
+  &[data-view='Sections'] {
+    flex-direction: row;
+  }
+
+  i {
+    display: block;
+    height: 0.3125rem;
+    border-radius: 1rem;
+    background: var(--line);
+
+    &:nth-child(2n) {
+      width: 70%;
+    }
+  }
+}
+
+.p-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 28%;
+  padding: 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--tui-background-base);
+
+  i:first-child {
+    background: var(--tui-background-accent-1);
+  }
+}
+
+.p-doc {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.3125rem;
+}
+
+.p-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  padding: 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--tui-background-base);
+
+  &_nested {
+    margin-left: 0.75rem;
+    border-left: 2px solid var(--tui-background-accent-1);
+  }
+
+  &_wide {
+    flex: 1;
+  }
+}
+
+.p-steps {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+
+  b {
+    width: 0.75rem;
+    height: 0.75rem;
+    border: 2px solid var(--line);
+    border-radius: 50%;
+
+    &.done {
+      border-color: var(--tui-background-accent-1);
+      background: var(--tui-background-accent-1);
+    }
+
+    &.now {
+      border-color: var(--tui-background-accent-1);
+    }
+  }
+
+  s {
+    flex: 1;
+    height: 2px;
+    background: var(--line);
+  }
+}
+
+.p-nav {
+  display: flex;
+  justify-content: space-between;
+
+  u {
+    width: 2.5rem;
+    height: 0.75rem;
+    border-radius: 0.25rem;
+    background: var(--line);
+
+    &.primary {
+      background: var(--tui-background-accent-1);
+    }
+  }
+}
+
+.p-crumbs {
+  display: flex;
+  gap: 0.375rem;
+
+  i {
+    width: 2rem;
+    background: var(--tui-background-accent-1);
+    opacity: 0.6;
+  }
+}
+
+.p-link {
+  height: 1rem;
+  border-radius: 0.375rem;
+  background: var(--tui-background-base);
+  border: 1px dashed var(--line);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  cursor: pointer;
+
+  &__text {
+    display: grid;
+    gap: 0.25rem;
+
+    span {
+      color: var(--tui-text-secondary);
+      font: var(--tui-typography-body-s);
+    }
+  }
+}

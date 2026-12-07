@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, Page, test as base } from '@playwright/test';
+import { APIRequestContext, expect, Page, request, test as base } from '@playwright/test';
 
 export const ADMIN_LOGIN = process.env['E2E_ADMIN_LOGIN'] ?? 'admin';
 export const ADMIN_PASSWORD = process.env['E2E_ADMIN_PASSWORD'] ?? 'Admin12345';
@@ -34,10 +34,29 @@ export async function createProject(request: APIRequestContext, name = `Коте
   return { id: (await response.json()).id, name, code };
 }
 
-/** Ctrl+S и ожидание, пока исчезнет панель «Есть несохранённые изменения». */
+export type NoteView = 'Document' | 'Steps' | 'Sections';
+
+/**
+ * Вход новым пользователем с нужными настройками. Настройки у каждого свои, а тесты идут параллельно:
+ * вид меняем только своему пользователю, у администратора он всегда по умолчанию («Документ», автосохранение).
+ */
+export async function signInFresh(page: Page, noteView: NoteView, autoSave = true): Promise<void> {
+  const admin = await request.newContext({ baseURL: test.info().project.use.baseURL });
+  await signIn(admin);
+  const login = `u-${unique()}`;
+  await createUser(admin, login, 'Тестов', 'Пётр');
+  await admin.dispose();
+
+  await signIn(page.request, login, USER_PASSWORD);
+  const response = await page.request.put('/api/profile/settings', { data: { noteView, autoSave } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+}
+
+/** Ctrl+S и ожидание отметки «Сохранено» (и что панель несохранённых изменений исчезла). */
 export async function saveSection(page: Page): Promise<void> {
   await page.keyboard.press('Control+s');
   await expect(page.getByRole('region', { name: 'Несохранённые изменения' })).toBeHidden();
+  await expect(page.locator('app-note-page .status')).toContainText('Сохранено в');
 }
 
 /**

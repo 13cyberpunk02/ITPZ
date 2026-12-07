@@ -1,76 +1,122 @@
-import { Component, inject, input, viewChild } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { TuiButton, TuiIcon, TuiNotificationService } from '@taiga-ui/core';
+import { TuiBadge, TuiSegmented } from '@taiga-ui/kit';
+import { NoteView } from '../../../core/api/models';
+import { toProblem } from '../../../core/api/problem';
+import { SessionStore } from '../../../core/auth/session.store';
 import { NoteOutline } from './note-outline';
+import { NoteSession } from './note-session';
 import { SectionEditor } from './section-editor';
 
-/** Вкладка «Записка»: оглавление слева, форма раздела справа. Открытый раздел - в адресе (?section=…). */
+const VIEWS: readonly { readonly value: NoteView; readonly label: string; readonly icon: string }[] = [
+  { value: 'Document', label: 'Документ', icon: '@tui.scroll-text' },
+  { value: 'Steps', label: 'Пошагово', icon: '@tui.list-ordered' },
+  { value: 'Sections', label: 'По разделам', icon: '@tui.folder-tree' },
+];
+
+/**
+ * Вкладка «Записка» в одном из трёх видов (настройка пользователя):
+ * «Документ» - вся записка одной страницей; «Пошагово» - мастер по разделам верхнего уровня;
+ * «По разделам» - один раздел, вложенные открываются переходом (раздел - в адресе, ?section=…).
+ */
 @Component({
   selector: 'app-note-page',
-  imports: [NoteOutline, SectionEditor],
-  template: `
-    <div class="layout">
-      <aside class="outline">
-        <app-note-outline [current]="section() ?? null" (open)="go($event)" />
-      </aside>
-      <section class="editor">
-        <app-section-editor [path]="section() ?? null" [focus]="focus() ?? null" (open)="go($event)" />
-      </section>
-    </div>
-  `,
-  styles: `
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
-      gap: 1.5rem;
-      align-items: start;
-    }
-
-    .outline {
-      position: sticky;
-      top: 0;
-      max-height: calc(100vh - 12rem);
-      overflow: auto;
-      padding: 0.5rem;
-      border-radius: var(--tui-radius-l);
-      background: var(--tui-background-base);
-      box-shadow: var(--tui-shadow-small);
-    }
-
-    .editor {
-      min-width: 0;
-      padding: 1.5rem;
-      border-radius: var(--tui-radius-l);
-      background: var(--tui-background-base);
-      box-shadow: var(--tui-shadow-small);
-    }
-
-    @media (max-width: 60rem) {
-      .layout {
-        grid-template-columns: 1fr;
-      }
-
-      .outline {
-        position: static;
-        max-height: 16rem;
-      }
-    }
-  `,
+  imports: [DatePipe, NoteOutline, SectionEditor, TuiBadge, TuiButton, TuiIcon, TuiSegmented],
+  providers: [NoteSession],
+  templateUrl: './note.page.html',
+  styleUrl: './note.page.scss',
 })
 export class NotePage {
   private readonly router = inject(Router);
-  private readonly editor = viewChild.required(SectionEditor);
+  private readonly user = inject(SessionStore);
+  private readonly notifications = inject(TuiNotificationService);
+  protected readonly session = inject(NoteSession);
+  private readonly editor = viewChild(SectionEditor);
 
   /** Из адреса страницы. */
   readonly section = input<string>();
   /** Место ошибки, к которому нужно прокрутить (переход со вкладки «Проверка»). */
   readonly focus = input<string>();
+  /** Текущий шаг вида «Пошагово». */
+  readonly step = input<string>();
 
+  protected readonly views = VIEWS;
+  protected readonly view = computed(() => this.user.settings().noteView);
+  protected readonly viewIndex = computed(() => VIEWS.findIndex((view) => view.value === this.view()));
+  protected readonly autoSave = computed(() => this.user.settings().autoSave);
+
+  /** Раздел, выбранный в оглавлении вида «Документ» (для подсветки). */
+  protected readonly current = signal<string | null>(null);
+
+  protected readonly steps = computed(() => this.editor()?.steps() ?? []);
+  protected readonly stepIndex = computed(() => {
+    const index = Number(this.step() ?? 0);
+    return Number.isInteger(index) && index >= 0 && index < Math.max(this.steps().length, 1) ? index : 0;
+  });
+
+  constructor() {
+    // Переход к разделу по адресу (со вкладки «Проверка» или по ссылке) в видах «Документ» и «Пошагово».
+    effect(() => {
+      const section = this.section();
+      const focus = this.focus() ?? null;
+      const view = this.view();
+      const steps = this.steps();
+      if (!section || view === 'Sections') return;
+      if (view === 'Steps' && steps.length === 0) return;
+
+      untracked(() => {
+        if (view === 'Steps') {
+          const name = section.split('/').filter(Boolean)[1]?.replace(/\[\d+\]$/, '') ?? null;
+          const index = Math.max(0, steps.findIndex((step) => step.name === name));
+          void this.router.navigate([], { queryParams: { step: index || null, section: null, focus: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        } else {
+          void this.router.navigate([], { queryParams: { section: null, focus: null }, queryParamsHandling: 'merge', replaceUrl: true });
+        }
+        this.current.set(section);
+        this.session.go(section, focus);
+      });
+    });
+  }
+
+  protected async switchView(index: number): Promise<void> {
+    const view = VIEWS[index]?.value;
+    if (!view || view === this.view()) return;
+    if (!(await this.session.saveAll())) return;
+
+    try {
+      await this.user.updateSettings({ noteView: view });
+      void this.router.navigate([], { queryParams: { step: null }, queryParamsHandling: 'merge' });
+    } catch (error) {
+      this.notifications.open(toProblem(error).message, { appearance: 'negative', label: 'Вид не изменён' }).subscribe();
+    }
+  }
+
+  /** Вид «По разделам»: открыть раздел переходом. */
   protected go(path: string | null): void {
     void this.router.navigate([], { queryParams: { section: path, focus: null }, queryParamsHandling: 'merge' });
   }
 
-  /** Для перехода с других вкладок: сохранить несохранённое. */
+  /** Вид «Документ»: прокрутить к разделу из оглавления, раскрыв его. */
+  protected scrollTo(path: string): void {
+    this.current.set(path);
+    if (path.split('/').filter(Boolean).length <= 1) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    this.session.go(path);
+  }
+
+  protected async goStep(index: number): Promise<void> {
+    if (index < 0 || index >= this.steps().length) return;
+    await this.session.saveAll();
+    await this.router.navigate([], { queryParams: { step: index || null }, queryParamsHandling: 'merge' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /** Для перехода с других вкладок: сохранить несохранённое во всех открытых разделах. */
   flush(): Promise<boolean> {
-    return this.editor().flush();
+    return this.session.saveAll();
   }
 }

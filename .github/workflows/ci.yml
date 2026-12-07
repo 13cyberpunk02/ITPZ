@@ -21,7 +21,24 @@ jobs:
 
       # Интеграционные тесты поднимают PostgreSQL через Testcontainers (Docker есть на ubuntu-latest).
       - name: Тесты
-        run: dotnet test --project tests/Itpz.Tests -c Release --no-build
+        run: dotnet test --project tests/Itpz.Tests -c Release --no-build --report-xunit-ctrf --report-xunit-ctrf-filename ctrf.json
+
+      # Упавшие тесты - в аннотации запуска: имя, сообщение и место в коде видны прямо на странице проверки.
+      - name: Упавшие тесты
+        if: failure()
+        run: |
+          report=$(find . -name ctrf.json -path '*TestResults*' | head -1)
+          [ -n "$report" ] || exit 0
+          node -e '
+            const { results } = require(require("path").resolve(process.argv[1]));
+            const root = process.env.GITHUB_WORKSPACE + "/";
+            for (const test of results.tests.filter((t) => t.status === "failed")) {
+              const file = (test.filePath ?? "").replace(root, "");
+              const text = [test.message, (test.trace ?? "").split("\n").slice(0, 6).join("\n")].filter(Boolean).join("\n");
+              const escape = (s) => s.replace(/%/g, "%25").replace(/\r/g, "").replace(/\n/g, "%0A");
+              console.log(`::error file=${file},line=${test.line ?? 1},title=${escape(test.name)}::${escape(text)}`);
+            }
+          ' "$report"
 
   web:
     name: Сборка фронтенда

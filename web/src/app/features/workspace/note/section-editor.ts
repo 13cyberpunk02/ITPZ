@@ -13,7 +13,9 @@ import { PluralPipe } from '../../../shared/text';
 import { PickFileData, PickFileDialog } from '../files/pick-file.dialog';
 import { WorkspaceStore } from '../workspace.store';
 import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
+import { SessionStore } from '../../../core/auth/session.store';
 import { NoteField } from './note-field';
+import { NoteSession } from './note-session';
 import {
   Block,
   buildBlocks,
@@ -43,7 +45,20 @@ interface Crumb {
   readonly title?: string | null;
 }
 
-/** Форма одного раздела записки. Изменения полей сохраняются кнопкой (или Ctrl+S), изменения состава - сразу. */
+/** Шаг вида «Пошагово»: блоки корневого раздела, которые на нём показаны. */
+export interface NoteStep {
+  readonly label: string;
+  readonly blocks: readonly Block[];
+  /** Имя вложенного раздела верхнего уровня (для шага-раздела) - по нему находится шаг ошибки. */
+  readonly name: string | null;
+  readonly problems: number;
+}
+
+/**
+ * Форма одного раздела записки. Изменения полей сохраняются сами (автосохранение) или кнопкой и Ctrl+S,
+ * изменения состава - сразу. expand - вложенные разделы раскрываются карточками на месте (вид «Документ»),
+ * иначе открываются переходом; nested - редактор внутри карточки родителя (без своего заголовка).
+ */
 @Component({
   selector: 'app-section-editor',
   imports: [FormsModule, NgTemplateOutlet, NoteField, PluralPipe, TuiBadge, TuiButton, TuiButtonLoading, TuiHeader, TuiIcon, TuiLoader, TuiRadio, TuiTitle],
@@ -58,11 +73,24 @@ export class SectionEditor {
   private readonly dialogs = inject(TuiDialogService);
   private readonly notifications = inject(TuiNotificationService);
   private readonly host = inject(ElementRef);
+  protected readonly session = inject(NoteSession);
+  private readonly user = inject(SessionStore);
+  private readonly autoSave = computed(() => this.user.settings().autoSave);
 
   readonly path = input<string | null>(null);
   /** Адрес ошибки: после загрузки раздела к ней прокручивается форма. */
   readonly focus = input<string | null>(null);
+  /** Вложенные разделы - карточками на месте, а не переходом. */
+  readonly expand = input(false);
+  /** Редактор внутри карточки родителя: без заголовка и навигации. */
+  readonly nested = input(false);
+  /** Глубина вложенности (0 - корень): до какой глубины карточки раскрыты сразу. */
+  readonly depth = input(0);
+  /** Вид «Пошагово»: показывать только блоки этого шага. */
+  readonly step = input<number | null>(null);
   readonly open = output<string | null>();
+  /** Раздел сохранён: родитель обновляет подпись карточки. */
+  readonly saved = output<ContentNode>();
 
   protected readonly loaded = signal<Loaded | null>(null);
   protected readonly loading = signal(true);
@@ -180,6 +208,36 @@ export class SectionEditor {
     return { main: blocks.filter((block) => !extra.includes(block)), extra };
   });
 
+  /** Шаги вида «Пошагово»: общие сведения (поля корня), затем каждый вложенный раздел верхнего уровня. */
+  readonly steps = computed<readonly NoteStep[]>(() => {
+    const { main, extra } = this.parts();
+    const problems = this.problems();
+    const fields = main.filter((block) => block.kind !== 'sections');
+    const groupNames = new Set(main.filter((block) => block.kind === 'sections').map((block) => block.element.name));
+    const fieldProblems =
+      [...problems.byField.values()].reduce((sum, list) => sum + list.filter(Boolean).length, 0) +
+      [...problems.byGroup.keys()].filter((key) => !groupNames.has(key)).length +
+      problems.general.length;
+    const steps: NoteStep[] = [{ label: ROOT_LABEL, blocks: [...fields, ...extra], name: null, problems: fieldProblems }];
+
+    for (const block of main) {
+      if (block.kind !== 'sections') continue;
+      const entries = this.entries(block.element.name);
+      const count = entries.reduce((sum, entry) => sum + entry.problemCount, 0) + (problems.byGroup.has(block.element.name) ? 1 : 0);
+      steps.push({ label: block.element.label, blocks: [block], name: block.element.name, problems: count });
+    }
+
+    return steps;
+  });
+
+  /** Что показать: весь раздел или блоки текущего шага. */
+  protected readonly shown = computed(() => {
+    const step = this.step();
+    const parts = this.parts();
+    if (step === null) return parts;
+    return { main: this.steps()[step]?.blocks ?? [], extra: [] };
+  });
+
   protected readonly attaching = signal(false);
 
   /** Выбрать файл проекта для раздела: имя, формат, папка, CRC32 и подписи заполнит сервер. */
@@ -236,11 +294,43 @@ export class SectionEditor {
       if (focus && node && untracked(() => this.path()) === this.requested) this.reveal(focus);
     });
 
+    // Автосохранение: через секунду тишины после последней правки. Пока идёт сохранение - ждём его.
+    effect((onCleanup) => {
+      this.state();
+      if (!this.autoSave() || this.saving() || !this.dirty() || !this.canEdit() || this.conflict()) return;
+      const timer = setTimeout(() => void this.save({ quiet: true }), 1000);
+      onCleanup(() => clearTimeout(timer));
+    });
+
+    // Переход к разделу (оглавление, добавление, ошибка проверки): когда раздел загружен - прокрутить к нему.
+    effect(() => {
+      const target = this.session.target();
+      const node = this.loaded()?.node;
+      if (!target || !node || target.section !== node.path) return;
+      untracked(() => {
+        this.session.target.set(null);
+        if (target.focus) {
+          this.reveal(target.focus);
+          return;
+        }
+        setTimeout(() => {
+          const host = this.host.nativeElement as HTMLElement;
+          (host.closest<HTMLElement>('[data-path]') ?? host).scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (target.edit) host.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), textarea')?.focus({ preventScroll: true });
+        }, 80);
+      });
+    });
+
+    const destroyRef = inject(DestroyRef);
+    destroyRef.onDestroy(
+      this.session.register({ path: () => this.loaded()?.node.path ?? null, dirty: () => this.dirty(), save: () => this.save(), revert: () => this.revert() }),
+    );
+
     const beforeUnload = (event: BeforeUnloadEvent): void => {
       if (this.dirty()) event.preventDefault();
     };
     window.addEventListener('beforeunload', beforeUnload);
-    inject(DestroyRef).onDestroy(() => window.removeEventListener('beforeunload', beforeUnload));
+    destroyRef.onDestroy(() => window.removeEventListener('beforeunload', beforeUnload));
   }
 
   /** Сохранить несохранённое (перед переходом в другой раздел). */
@@ -267,7 +357,7 @@ export class SectionEditor {
       if (this.requested !== path) return;
 
       this.apply(node, schema);
-      void this.buildCrumbs(formatId, node.path);
+      if (!this.nested()) void this.buildCrumbs(formatId, node.path);
       this.reveal(untracked(() => this.focus()));
     } catch (error) {
       if (this.requested !== path) return;
@@ -354,17 +444,28 @@ export class SectionEditor {
     return this.state()?.choices[key] ?? -1;
   }
 
-  /** Добавить вложенный раздел: сохраняется сразу и открывается для заполнения. */
+  /** Добавить вложенный раздел: сохраняется сразу и открывается для заполнения (в виде «Документ» - тут же, карточкой). */
   protected async add(element: ChildElement): Promise<void> {
     const before = this.entries(element.name).length;
     this.state.update((state) =>
       state ? { ...state, sections: { ...state.sections, [element.name]: [...(state.sections[element.name] ?? []), { name: element.name, keep: null, title: null, problemCount: 0 }] } } : state,
     );
 
-    if (await this.save()) {
+    if (await this.save({ quiet: true })) {
       const created = this.entries(element.name)[before];
-      if (created?.keep) this.open.emit(created.keep);
+      if (!created?.keep) return;
+      if (this.expand()) this.session.go(created.keep, null, true);
+      else this.open.emit(created.keep);
     }
+  }
+
+  /** Вложенный раздел сохранён: обновить подпись его карточки, не трогая несохранённое в этом разделе. */
+  protected retitle(name: string, keep: string, node: ContentNode): void {
+    const title = node.trail.at(-1) ?? null;
+    const update = (state: SectionState | null): SectionState | null =>
+      state ? { ...state, sections: { ...state.sections, [name]: (state.sections[name] ?? []).map((entry) => (entry.keep === keep ? { ...entry, title } : entry)) } } : state;
+    this.initial.update(update);
+    this.state.update(update);
   }
 
   protected async remove(element: ChildElement, entry: SectionEntry): Promise<void> {
@@ -415,7 +516,7 @@ export class SectionEditor {
     await this.save();
   }
 
-  protected revert(): void {
+  revert(): void {
     this.state.set(this.initial());
     this.showErrors.set(false);
   }
@@ -427,7 +528,8 @@ export class SectionEditor {
     if (formatId !== null) await this.show(this.path(), formatId);
   }
 
-  async save(): Promise<boolean> {
+  /** quiet - автосохранение: ошибки заполнения не подсвечиваются, пока человек не нажал «Сохранить». */
+  async save(options: { quiet?: boolean } = {}): Promise<boolean> {
     const loaded = this.loaded();
     const state = this.state();
     const workspaceId = this.store.id();
@@ -436,10 +538,17 @@ export class SectionEditor {
     this.saving.set(true);
 
     try {
-      const node = await this.note.save(workspaceId, loaded.node.path, toChanges(loaded.blocks, state, loaded.node.fingerprint));
-      this.apply(node, loaded.schema);
-      this.showErrors.set(true);
+      const node = await this.session.track(this.note.save(workspaceId, loaded.node.path, toChanges(loaded.blocks, state, loaded.node.fingerprint)));
+      if (this.state() === state) {
+        this.apply(node, loaded.schema);
+      } else {
+        // Пока шло сохранение, человек продолжил печатать: его новые правки остаются и уйдут следующим сохранением.
+        this.loaded.set({ ...loaded, node });
+        this.initial.set(initialState(loaded.blocks, node));
+      }
+      if (!options.quiet) this.showErrors.set(true);
       this.store.noteChanged();
+      this.saved.emit(node);
       return true;
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 409) {

@@ -1,0 +1,101 @@
+<div class="toolbar">
+  <tui-segmented size="s" class="views" [activeItemIndex]="viewIndex()" (activeItemIndexChange)="switchView($event)" aria-label="Вид записки">
+    @for (view of views; track view.value) {
+      <button type="button"><tui-icon [icon]="view.icon" />{{ view.label }}</button>
+    }
+  </tui-segmented>
+
+  <span class="status" role="status" aria-live="polite">
+    @if (session.pending() > 0) {
+      <tui-icon icon="@tui.loader" class="status__spin" /> Сохраняю…
+    } @else if (session.failed()) {
+      <span class="status__error"><tui-icon icon="@tui.cloud-off" /> Не сохранено</span>
+    } @else if (session.dirty() && !autoSave()) {
+      <tui-icon icon="@tui.pencil" /> Есть несохранённые изменения
+    } @else if (session.savedAt(); as at) {
+      <tui-icon icon="@tui.cloud-check" class="status__ok" /> Сохранено в {{ at | date: 'HH:mm' }}
+    } @else if (autoSave()) {
+      <tui-icon icon="@tui.cloud" /> Изменения сохраняются сами
+    }
+  </span>
+</div>
+
+@switch (view()) {
+  @case ('Document') {
+    <div class="layout">
+      <aside class="outline">
+        <app-note-outline [current]="current()" (open)="scrollTo($event)" />
+      </aside>
+      <section class="editor">
+        <app-section-editor [expand]="true" />
+      </section>
+    </div>
+  }
+
+  @case ('Steps') {
+    <div class="layout">
+      <nav class="stepper" aria-label="Шаги заполнения">
+        <ol>
+          @for (item of steps(); track $index; let i = $index) {
+            <li>
+              <button type="button" class="stepper__item" [class.stepper__item_current]="i === stepIndex()" [class.stepper__item_done]="i < stepIndex() && item.problems === 0" [attr.aria-current]="i === stepIndex() ? 'step' : null" (click)="goStep(i)">
+                <span class="stepper__num">
+                  @if (i !== stepIndex() && item.problems === 0 && i < stepIndex()) {
+                    <tui-icon icon="@tui.check" />
+                  } @else {
+                    {{ i + 1 }}
+                  }
+                </span>
+                <span class="stepper__label" [attr.title]="item.label">{{ item.label }}</span>
+                @if (item.problems > 0) {
+                  <span tuiBadge appearance="negative" size="s">{{ item.problems }}</span>
+                }
+              </button>
+            </li>
+          }
+        </ol>
+      </nav>
+      <section class="editor">
+        @if (steps()[stepIndex()]; as current) {
+          <header class="step-head">
+            <span class="step-head__count">Шаг {{ stepIndex() + 1 }} из {{ steps().length }}</span>
+            <h2>{{ current.label }}</h2>
+            <span class="progress" aria-hidden="true"><span [style.width.%]="((stepIndex() + 1) / steps().length) * 100"></span></span>
+          </header>
+        }
+        <app-section-editor [expand]="true" [step]="stepIndex()" />
+        @if (steps().length > 0) {
+          <footer class="step-nav">
+            <button tuiButton type="button" appearance="secondary" size="m" iconStart="@tui.arrow-left" [disabled]="stepIndex() === 0" (click)="goStep(stepIndex() - 1)">Назад</button>
+            @if (stepIndex() < steps().length - 1) {
+              <span class="step-nav__next" [attr.title]="steps()[stepIndex() + 1].label">Дальше: {{ steps()[stepIndex() + 1].label }}</span>
+              <button tuiButton type="button" size="m" iconEnd="@tui.arrow-right" (click)="goStep(stepIndex() + 1)">Далее</button>
+            } @else {
+              <span class="step-nav__done"><tui-icon icon="@tui.flag" /> Последний шаг. Проверьте записку на вкладке «Проверка».</span>
+            }
+          </footer>
+        }
+      </section>
+    </div>
+  }
+
+  @default {
+    <div class="layout">
+      <aside class="outline">
+        <app-note-outline [current]="section() ?? null" (open)="go($event)" />
+      </aside>
+      <section class="editor">
+        <app-section-editor [path]="section() ?? null" [focus]="focus() ?? null" (open)="go($event)" />
+      </section>
+    </div>
+  }
+}
+
+@if (session.dirty() && !autoSave()) {
+  <div class="savebar" role="region" aria-label="Несохранённые изменения">
+    <span class="savebar__text"><tui-icon icon="@tui.pencil" /> Есть несохранённые изменения</span>
+    <span class="savebar__keys">Ctrl+S</span>
+    <button tuiButton type="button" appearance="flat" size="m" (click)="session.revertAll()">Отменить</button>
+    <button tuiButton type="button" size="m" (click)="session.saveAll()">Сохранить</button>
+  </div>
+}

@@ -1,0 +1,62 @@
+<div class="page">
+  <header tuiHeader class="head">
+    <hgroup tuiTitle>
+      <h1>Настройки</h1>
+      <p tuiSubtitle>Как вам удобнее работать с запиской. Применяется сразу и только для вас.</p>
+    </hgroup>
+  </header>
+
+  <section class="card" aria-labelledby="view-title">
+    <h2 id="view-title">Вид записки</h2>
+    <div class="views" role="radiogroup" aria-labelledby="view-title">
+      @for (view of views; track view.value) {
+        <label class="view" [class.view_active]="settings().noteView === view.value">
+          <span class="preview" [attr.data-view]="view.value" aria-hidden="true">
+            @switch (view.value) {
+              @case ('Document') {
+                <span class="p-toc"><i></i><i></i><i></i><i></i></span>
+                <span class="p-doc">
+                  <span class="p-card"><i></i><i></i></span>
+                  <span class="p-card p-card_nested"><i></i><i></i></span>
+                  <span class="p-card p-card_nested"><i></i></span>
+                  <span class="p-card"><i></i><i></i></span>
+                </span>
+              }
+              @case ('Steps') {
+                <span class="p-steps"><b class="done"></b><s></s><b class="done"></b><s></s><b class="now"></b><s></s><b></b></span>
+                <span class="p-card p-card_wide"><i></i><i></i><i></i></span>
+                <span class="p-nav"><u></u><u class="primary"></u></span>
+              }
+              @case ('Sections') {
+                <span class="p-toc"><i></i><i></i><i></i><i></i></span>
+                <span class="p-doc">
+                  <span class="p-crumbs"><i></i><i></i></span>
+                  <span class="p-card"><i></i><i></i><i></i></span>
+                  <span class="p-link"></span>
+                  <span class="p-link"></span>
+                </span>
+              }
+            }
+          </span>
+          <span class="view__head">
+            <input tuiRadio type="radio" size="s" name="note-view" [value]="view.value" [ngModel]="settings().noteView" (ngModelChange)="change({ noteView: $event })" />
+            <strong>{{ view.label }}</strong>
+          </span>
+          <span class="view__text">{{ view.text }}</span>
+          <span class="view__fits"><tui-icon icon="@tui.lightbulb" />{{ view.fits }}</span>
+        </label>
+      }
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="save-title">
+    <h2 id="save-title">Сохранение</h2>
+    <label class="option">
+      <span class="option__text">
+        <strong>Автосохранение</strong>
+        <span>Изменения полей сохраняются сами через секунду после ввода. Если выключить - сохраняете кнопкой или Ctrl+S.</span>
+      </span>
+      <input tuiSwitch type="checkbox" [ngModel]="settings().autoSave" (ngModelChange)="change({ autoSave: $event })" />
+    </label>
+  </section>
+</div>

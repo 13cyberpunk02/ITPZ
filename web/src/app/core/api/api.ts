@@ -18,6 +18,7 @@ import {
   UploadState,
   User,
   UserRole,
+  UserSettings,
   Workspace,
   WorkspaceFields,
   WorkspaceScope,
@@ -60,6 +61,10 @@ export class SessionApi {
 
   logout(): Promise<unknown> {
     return firstValueFrom(this.http.delete('/api/session'));
+  }
+
+  saveSettings(settings: UserSettings): Promise<User> {
+    return firstValueFrom(this.http.put<User>('/api/profile/settings', settings));
   }
 
   changePassword(currentPassword: string, newPassword: string): Promise<unknown> {

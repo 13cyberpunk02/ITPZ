@@ -16,6 +16,15 @@ export interface User {
   readonly isActive: boolean;
   readonly createdAt: string;
   readonly fullName: string;
+  readonly settings: UserSettings;
+}
+
+/** Как пользователь работает с запиской: одной страницей, пошагово или по разделам. */
+export type NoteView = 'Document' | 'Steps' | 'Sections';
+
+export interface UserSettings {
+  readonly noteView: NoteView;
+  readonly autoSave: boolean;
 }
 
 export interface Paged<T> {

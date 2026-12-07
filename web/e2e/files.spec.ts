@@ -1,6 +1,7 @@
-import { createProject, expect, signIn, test } from './fixtures';
+import { createProject, expect, signInFresh, test } from './fixtures';
 
-test.beforeEach(async ({ page }) => signIn(page.request));
+// Сценарий вида «По разделам»: вложенные разделы открываются переходом.
+test.beforeEach(async ({ page }) => signInFresh(page, 'Sections'));
 
 test('загрузка файла в папку и привязка к разделу записки', async ({ page }) => {
   const project = await createProject(page.request);

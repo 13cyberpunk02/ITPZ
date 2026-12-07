@@ -280,37 +280,6 @@
   }
 }
 
-.savebar {
-  position: sticky;
-  bottom: 1rem;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
-  border-radius: var(--tui-radius-l);
-  background: var(--tui-background-elevation-1);
-  box-shadow: var(--tui-shadow-medium);
-
-  &__text {
-    display: flex;
-    flex: 1;
-    align-items: center;
-    gap: 0.5rem;
-    font-weight: 500;
-  }
-
-  &__keys {
-    color: var(--tui-text-tertiary);
-    font: var(--tui-typography-body-s);
-
-    @media (max-width: 40rem) {
-      display: none;
-    }
-  }
-}
-
 .file-card {
   display: flex;
   flex-wrap: wrap;
@@ -349,5 +318,112 @@
     gap: 0.125rem 1rem;
     color: var(--tui-text-secondary);
     font: var(--tui-typography-body-s);
+  }
+}
+
+// Вид «Документ»: вложенные разделы - карточки на месте. Линия слева показывает вложенность.
+.cards {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0.5rem 0;
+}
+
+.card {
+  border: 1px solid var(--tui-border-normal);
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-base);
+  scroll-margin-top: 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &_open {
+    border-left: 3px solid var(--tui-background-accent-1);
+    box-shadow: var(--tui-shadow-small);
+  }
+
+  &_single {
+    border: none;
+    border-left: 3px solid color-mix(in srgb, var(--tui-background-accent-1) 35%, transparent);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-right: 0.375rem;
+  }
+
+  &__toggle {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.625rem;
+    min-width: 0;
+    padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  &_single &__toggle {
+    padding: 0.25rem 0.5rem;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--tui-text-secondary);
+  }
+
+  &__text {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__title {
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &_single &__title {
+    font-weight: 400;
+  }
+
+  &__kind {
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  &__body {
+    padding: 0 1rem 1rem 1.25rem;
+  }
+
+  &_single &__body {
+    padding: 0.25rem 0 0.25rem 1rem;
+  }
+}
+
+// Шаг вида «Пошагово»: раздел и есть шаг - его название уже в заголовке шага, рамка не нужна.
+.group_step {
+  padding: 0;
+  border: none;
+  box-shadow: none;
+
+  .group__head h3 {
+    display: none;
+  }
+
+  &.group_invalid {
+    border: none;
   }
 }

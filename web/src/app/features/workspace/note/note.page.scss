@@ -1,0 +1,252 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.views tui-icon {
+  width: 1rem;
+  height: 1rem;
+  margin-right: 0.375rem;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--tui-text-secondary);
+  font: var(--tui-typography-body-s);
+
+  tui-icon {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &__ok {
+    color: var(--tui-text-positive);
+  }
+
+  &__error {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    color: var(--tui-text-negative);
+  }
+
+  &__spin {
+    animation: spin 1s linear infinite;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.outline,
+.stepper {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 12rem);
+  overflow: auto;
+  padding: 0.5rem;
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-base);
+  box-shadow: var(--tui-shadow-small);
+}
+
+.editor {
+  min-width: 0;
+  padding: 1.5rem;
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-base);
+  box-shadow: var(--tui-shadow-small);
+}
+
+.stepper {
+  ol {
+    display: grid;
+    gap: 0.125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    border: none;
+    border-radius: var(--tui-radius-m);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--tui-background-neutral-1);
+    }
+
+    &_current {
+      background: var(--tui-background-neutral-1);
+      font-weight: 600;
+    }
+  }
+
+  &__num {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border: 2px solid var(--tui-border-normal);
+    border-radius: 50%;
+    font: var(--tui-typography-body-s);
+    font-weight: 600;
+
+    tui-icon {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__item_current &__num {
+    border-color: var(--tui-background-accent-1);
+    background: var(--tui-background-accent-1);
+    color: #fff;
+  }
+
+  &__item_done &__num {
+    border-color: var(--tui-text-positive);
+    color: var(--tui-text-positive);
+  }
+
+  // Названия разделов в схеме бывают на абзац - в шагах две строки, полностью - в подсказке и заголовке шага.
+  &__label {
+    display: -webkit-box;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    font: var(--tui-typography-body-s);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+}
+
+.step-head {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+
+  &__count {
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+  }
+
+  h2 {
+    margin: 0;
+    font: var(--tui-typography-heading-h5);
+  }
+}
+
+.progress {
+  height: 0.25rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--tui-background-neutral-1);
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--tui-background-accent-1);
+    transition: width 0.3s;
+  }
+}
+
+.step-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--tui-border-normal);
+
+  &__next {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--tui-text-secondary);
+    font: var(--tui-typography-body-s);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__done {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--tui-text-secondary);
+  }
+}
+
+@media (max-width: 60rem) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  .outline,
+  .stepper {
+    position: static;
+    max-height: 16rem;
+  }
+}
+
+.savebar {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+  border-radius: var(--tui-radius-l);
+  background: var(--tui-background-elevation-1);
+  box-shadow: var(--tui-shadow-medium);
+
+  &__text {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.5rem;
+    font-weight: 500;
+  }
+
+  &__keys {
+    color: var(--tui-text-tertiary);
+    font: var(--tui-typography-body-s);
+
+    @media (max-width: 40rem) {
+      display: none;
+    }
+  }
+}

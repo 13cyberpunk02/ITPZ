@@ -1,6 +1,10 @@
-import { createProject, expect, saveSection, signIn, test } from './fixtures';
+import { createProject, expect, saveSection, signIn, signInFresh, test } from './fixtures';
 
-test.beforeEach(async ({ page }) => signIn(page.request));
+// Администратор - всегда с настройками по умолчанию: вид «Документ», автосохранение.
+test.beforeEach(async ({ page }) => {
+  await signIn(page.request);
+  await page.request.put('/api/profile/settings', { data: { noteView: 'Document', autoSave: true } });
+});
 
 test('новый проект через окно, правка раздела сохраняется', async ({ page }) => {
   await page.goto('/projects');
@@ -12,10 +16,11 @@ test('новый проект через окно, правка раздела �
   await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Котельная из теста' })).toBeVisible();
 
+  // Вид по умолчанию - «Документ» с автосохранением: кнопка не нужна, через секунду - «Сохранено».
   const number = page.getByLabel('Шифр пояснительной записки');
   await number.fill('ПЗ-777');
-  await expect(page.getByRole('region', { name: 'Несохранённые изменения' })).toBeVisible();
-  await saveSection(page);
+  await expect(page.getByRole('region', { name: 'Несохранённые изменения' })).toBeHidden();
+  await expect(page.locator('app-note-page .status')).toContainText('Сохранено в');
 
   await page.reload();
   await expect(page.getByLabel('Шифр пояснительной записки')).toHaveValue('ПЗ-777');
@@ -25,9 +30,9 @@ test('дата: выбор в календаре и ввод с клавиату
   const project = await createProject(page.request);
   await page.goto(`/projects/${project.id}`);
 
-  // Раздел «Сведения о внесении изменений» и в нём одна запись - каждое добавление сразу открывает новый раздел.
+  // Раздел «Сведения о внесении изменений» и в нём одна запись - в виде «Документ» обе раскрываются на месте.
   await page.locator('[data-group]', { hasText: 'Сведения о внесении изменений в проектную документацию' }).getByRole('button', { name: 'Добавить' }).click();
-  await page.locator('[data-group]', { hasText: 'Сведения о внесении изменения' }).getByRole('button', { name: 'Добавить' }).click();
+  await page.locator('[data-group]', { hasText: 'Сведения о внесении изменения' }).last().getByRole('button', { name: 'Добавить' }).click();
 
   const date = page.getByLabel('Дата изменения');
   await date.click();
@@ -41,7 +46,8 @@ test('дата: выбор в календаре и ввод с клавиату
 
   await page.reload();
   await expect(page.getByLabel('Дата изменения')).toHaveValue('15.03.2026');
-  await expect(page.locator('app-note-outline')).toContainText('15.03.2026');
+  // Запись подписана датой прямо в заголовке своей карточки.
+  await expect(page.locator('article.card .card__title', { hasText: '15.03.2026' }).first()).toBeVisible();
 });
 
 test('проверка: переход от ошибки к полю', async ({ page }) => {
@@ -51,11 +57,12 @@ test('проверка: переход от ошибки к полю', async ({ 
   await expect(page).toHaveURL(/\/checks$/);
 
   await page.locator('a.problem', { hasText: 'Шифр' }).first().click();
-  await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?`));
+  await expect(page).toHaveURL(new RegExp(`/projects/${project.id}`));
   await expect(page.getByLabel('Шифр пояснительной записки')).toBeFocused();
 });
 
 test('документы подписаны наименованием, номером и датой, а не «Документ №…»', async ({ page }) => {
+  await signInFresh(page, 'Sections');
   const project = await createProject(page.request);
   const content = `/api/workspaces/${project.id}/content`;
   const put = async (path: string, items: object[]): Promise<void> => {

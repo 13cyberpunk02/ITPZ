@@ -1,4 +1,4 @@
-<tui-loader [loading]="loading() || saving()" [overlay]="true" class="loader">
+<tui-loader [loading]="loading()" [overlay]="true" class="loader">
   @if (loadError(); as error) {
     <div class="message">
       <tui-icon icon="@tui.circle-alert" />
@@ -6,7 +6,7 @@
       <button tuiButton type="button" appearance="secondary" size="s" (click)="navigate(null)">К общим сведениям</button>
     </div>
   } @else if (loaded(); as data) {
-    @if (crumbs().length > 1) {
+    @if (crumbs().length > 1 && !nested() && !expand()) {
     <nav class="crumbs" aria-label="Положение в записке">
       @for (crumb of trail(); track crumb.path; let last = $last) {
         @if (last) {
@@ -19,17 +19,19 @@
     </nav>
     }
 
-    <header tuiHeader class="head">
-      <hgroup tuiTitle>
-        @if (title().kind; as kind) {
-          <p class="head__kind">{{ kind }}</p>
-        }
-        <h2>{{ title().main }}</h2>
-        @if (data.schema.annotation && data.schema.annotation !== data.schema.label) {
-          <p tuiSubtitle>{{ data.schema.annotation }}</p>
-        }
-      </hgroup>
-    </header>
+    @if (!nested() && step() === null) {
+      <header tuiHeader class="head">
+        <hgroup tuiTitle>
+          @if (title().kind; as kind) {
+            <p class="head__kind">{{ kind }}</p>
+          }
+          <h2>{{ title().main }}</h2>
+          @if (data.schema.annotation && data.schema.annotation !== data.schema.label) {
+            <p tuiSubtitle>{{ data.schema.annotation }}</p>
+          }
+        </hgroup>
+      </header>
+    }
 
     @if (conflict()) {
       <div class="notice notice_warning" role="alert">
@@ -42,7 +44,7 @@
       </div>
     }
 
-    @if (problems().general.length > 0) {
+    @if (problems().general.length > 0 && (step() ?? 0) === 0) {
       <section class="notice notice_negative" aria-label="Ошибки раздела">
         <tui-icon icon="@tui.circle-alert" />
         <div>
@@ -61,6 +63,7 @@
     }
 
     @if (fileSection(); as file) {
+      @if ((step() ?? 0) === 0) {
       <section class="file-card" [class.file-card_empty]="!file.name" aria-label="Файл раздела">
         <tui-icon [icon]="file.name ? '@tui.file-check' : '@tui.file-plus'" class="file-card__icon" />
         <div class="file-card__text">
@@ -83,17 +86,18 @@
           </button>
         }
       </section>
+      }
     }
 
     <div class="blocks">
-      <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: parts().main }" />
+      <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: shown().main }" />
     </div>
 
-    @if (parts().extra.length > 0) {
+    @if (shown().extra.length > 0) {
       <details class="extra" [open]="extraOpen() || extraFilled()" (toggle)="extraOpen.set($any($event.target).open)">
         <summary>Дополнительно <span class="extra__hint">служебные сведения, обычно не заполняются</span></summary>
         <div class="blocks">
-          <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: parts().extra }" />
+          <ng-container *ngTemplateOutlet="blocksTpl; context: { $implicit: shown().extra }" />
         </div>
       </details>
     }
@@ -113,7 +117,7 @@
           }
           @case ('sections') {
             @let element = block.element;
-            <section class="group" [attr.data-group]="element.name" [class.group_invalid]="problems().byGroup.has(element.name)" [attr.aria-label]="element.label">
+            <section class="group" [attr.data-group]="element.name" [class.group_invalid]="problems().byGroup.has(element.name)" [class.group_step]="(step() ?? 0) > 0" [attr.aria-label]="element.label">
               <div class="group__head">
                 <h3>{{ element.label }}</h3>
                 @if (element.minOccurs > 0) {
@@ -124,7 +128,44 @@
                 <p class="group__note">{{ element.annotation }}</p>
               }
 
-              @if (entries(element.name).length > 0) {
+              @if (expand() && entries(element.name).length > 0) {
+                <div class="cards">
+                  @for (entry of entries(element.name); track entry.keep ?? $index) {
+                    @if (entry.keep; as keep) {
+                      @let caption = this.caption(element, entry);
+                      @let open = session.isOpen(keep, depth() + 1);
+                      <article class="card" [class.card_open]="open" [class.card_single]="element.maxOccurs === 1" [attr.data-path]="keep">
+                        <div class="card__head">
+                          <button type="button" class="card__toggle" [attr.aria-expanded]="open" (click)="session.toggle(keep, depth() + 1)">
+                            <tui-icon [icon]="open ? '@tui.chevron-down' : '@tui.chevron-right'" class="card__chevron" />
+                            <span class="card__text">
+                              @if (element.maxOccurs === 1) {
+                                <span class="card__title">{{ open ? 'Свернуть раздел' : (caption.title || 'Развернуть раздел') }}</span>
+                              } @else {
+                                <span class="card__title">{{ caption.title || caption.label }}</span>
+                                <span class="card__kind">{{ caption.title ? caption.label : 'Не заполнен' }}</span>
+                              }
+                            </span>
+                            @if (entry.problemCount > 0) {
+                              <span tuiBadge appearance="negative" size="s">{{ entry.problemCount }}</span>
+                            }
+                          </button>
+                          @if (canEdit() && canRemove(element)) {
+                            <button tuiIconButton type="button" appearance="flat" size="s" iconStart="@tui.trash-2" (click)="remove(element, entry)">
+                              Удалить {{ caption.title || caption.label }}
+                            </button>
+                          }
+                        </div>
+                        @if (open) {
+                          <div class="card__body">
+                            <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (saved)="retitle(element.name, keep, $event)" />
+                          </div>
+                        }
+                      </article>
+                    }
+                  }
+                </div>
+              } @else if (entries(element.name).length > 0) {
                 <ul class="entries">
                   @for (entry of entries(element.name); track entry.keep ?? $index) {
                     @let caption = this.caption(element, entry);
@@ -157,7 +198,7 @@
 
               @if (canEdit() && canAdd(element)) {
                 <button tuiButton type="button" appearance="secondary" size="s" iconStart="@tui.plus" class="group__add" (click)="add(element)">
-                  Добавить
+                  {{ expand() && element.maxOccurs !== 1 && entries(element.name).length > 0 ? 'Добавить ещё' : 'Добавить' }}
                 </button>
               }
             </section>
@@ -198,11 +239,3 @@
   }
 </tui-loader>
 
-@if (dirty() && canEdit()) {
-  <div class="savebar" role="region" aria-label="Несохранённые изменения">
-    <span class="savebar__text"><tui-icon icon="@tui.pencil" /> Есть несохранённые изменения</span>
-    <span class="savebar__keys">Ctrl+S</span>
-    <button tuiButton type="button" appearance="flat" size="m" (click)="revert()">Отменить</button>
-    <button tuiButton type="button" size="m" [loading]="saving()" (click)="save()">Сохранить</button>
-  </div>
-}

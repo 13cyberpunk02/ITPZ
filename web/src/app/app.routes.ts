@@ -55,6 +55,11 @@ export const routes: Routes = [
         loadChildren: () => import('./features/workspace/workspace.routes').then((m) => m.workspaceRoutes),
       },
       {
+        path: 'settings',
+        title: 'Настройки - Пояснительная записка',
+        loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage),
+      },
+      {
         path: '**',
         title: 'Страница не найдена - Пояснительная записка',
         loadComponent: () => import('./features/not-found/not-found.page').then((m) => m.NotFoundPage),

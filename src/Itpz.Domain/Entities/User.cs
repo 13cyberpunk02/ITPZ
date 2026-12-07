@@ -27,6 +27,12 @@ public sealed class User
 
     public DateTimeOffset CreatedAt { get; init; }
 
+    /// <summary>Вид записки, выбранный в настройках.</summary>
+    public NoteView NoteView { get; set; } = NoteView.Document;
+
+    /// <summary>Изменения полей сохраняются сами, без кнопки.</summary>
+    public bool AutoSave { get; set; } = true;
+
     public ICollection<RefreshToken> RefreshTokens { get; } = [];
 
     /// <summary>«Фамилия Имя Отчество».</summary>
