@@ -44,9 +44,8 @@ services:
       Seed__AdminLogin: ${ADMIN_LOGIN:-admin}
       Seed__AdminPassword: ${ADMIN_PASSWORD:-}
       Api__Docs: "true"
-    ports:
-      # Напрямую API доступен только с самого сервера (документация, отладка); пользователи ходят через web.
-      - "${API_BIND:-127.0.0.1}:${API_PORT:-5080}:8080"
+    # Порт API на сервере не открывается: интерфейс ходит в API по внутренней сети проекта, а занятый порт сервера
+    # не помешает запуску. Открыть для отладки и документации: deploy/api-port.yml (см. README).
     volumes:
       - api-logs:/app/logs
     healthcheck:

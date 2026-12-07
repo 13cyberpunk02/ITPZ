@@ -43,7 +43,11 @@ try
     // Настоящий адрес клиента за прокси (nginx интерфейса, при HTTPS - ещё и Caddy): без этого все входы
     // шли бы с адреса прокси, и лимит попыток был бы общим на всех. Заголовкам X-Forwarded-* верим только
     // от прокси из доверенных сетей (Proxy:TrustedNetworks; по умолчанию - сети Docker и локальный адрес).
-    var trustedNetworks = builder.Configuration.GetSection("Proxy:TrustedNetworks").Get<string[]>() ?? ["127.0.0.0/8", "::1/128", "172.16.0.0/12"];
+    // По умолчанию - подсети самого контейнера: это сеть проекта, где живут nginx и Caddy, из какого бы диапазона
+    // Docker её ни выдал на конкретном сервере. Шире не доверяем: иначе клиент из локальной сети подделал бы адрес.
+    var trustedNetworks = builder.Configuration.GetSection("Proxy:TrustedNetworks").Get<string[]>()
+        ?? ["127.0.0.0/8", "::1/128", .. OwnNetworks()];
+    Log.Information("Доверенные прокси (X-Forwarded-For): {Networks}", string.Join(", ", trustedNetworks));
     builder.Services.Configure<ForwardedHeadersOptions>(options =>
     {
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
@@ -97,6 +101,27 @@ catch (Exception exception) when (exception is not HostAbortedException)
 finally
 {
     await Log.CloseAndFlushAsync();
+}
+
+// Подсети сетевых интерфейсов контейнера («172.18.0.0/16»), кроме петли.
+static IEnumerable<string> OwnNetworks() => System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+    .Where(network => network.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                      network.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+    .SelectMany(network => network.GetIPProperties().UnicastAddresses)
+    .Where(address => !address.Address.IsIPv6LinkLocal && address.PrefixLength > 0)
+    .Select(address => NetworkOf(address.Address, address.PrefixLength))
+    .Distinct();
+
+// Адрес сети: биты узла обнуляются (IPNetwork не принимает адрес узла).
+static string NetworkOf(System.Net.IPAddress address, int prefixLength)
+{
+    var bytes = address.GetAddressBytes();
+    for (var bit = prefixLength; bit < bytes.Length * 8; bit++)
+    {
+        bytes[bit / 8] &= (byte)~(0x80 >> (bit % 8));
+    }
+
+    return $"{new System.Net.IPAddress(bytes)}/{prefixLength}";
 }
 
 /// <summary>Точка входа (нужна тестам WebApplicationFactory).</summary>

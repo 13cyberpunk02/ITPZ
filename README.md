@@ -112,7 +112,9 @@ cp .env.example .env        # задать AUTH_SIGNING_KEY и ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-Интерфейс - http://localhost:8090, API - http://localhost:5080 (только с самого сервера), документация - http://localhost:5080/scalar.
+Интерфейс - http://localhost:8090. Порт API на сервере не открывается (интерфейс ходит в него по внутренней сети);
+для отладки и документации (http://localhost:5080/scalar) - запуск с `deploy/api-port.yml`:
+`docker compose -f docker-compose.yml -f deploy/api-port.yml up -d`.
 Если система открывается по http не с localhost - `AUTH_SECURE_COOKIES=false`, иначе браузер не сохранит cookie входа.
 
 Локально без Docker для API: `dotnet run --project src/Itpz.Api` (нужен PostgreSQL из `appsettings.json`).
@@ -161,8 +163,9 @@ sh deploy/backup/restore.sh backups/2026-12-04_0230
 **Журнал действий** хранится `JOURNAL_RETENTION_DAYS` дней (по умолчанию год, 0 - без очистки).
 
 **Адреса клиентов.** Попытки входа ограничены по адресу клиента (`AUTH_LOGIN_ATTEMPTS_PER_MINUTE`). Настоящий адрес
-API берёт из заголовка X-Forwarded-For только от прокси внутренней сети Docker (`Proxy__TrustedNetworks`),
-поэтому порт API наружу не открывается (`API_BIND=127.0.0.1`).
+API берёт из заголовка X-Forwarded-For только от прокси из сети проекта: по умолчанию доверяет подсетям своего
+контейнера, какой бы диапазон ни выдал Docker (список - в журнале API при запуске; задать вручную - `Proxy__TrustedNetworks`).
+Порт API на сервере не открывается, поэтому он не конфликтует с другими программами сервера.
 
 ## Интерфейс
 
