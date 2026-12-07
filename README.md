@@ -139,6 +139,17 @@ docker compose up -d --build
 
 **Обновление:** `git pull && docker compose up -d --build` (с HTTPS - с `--profile https`). Миграции базы применяются сами.
 
+### Без интернета на сервере
+
+Комплект собирается на машине с интернетом и Docker: `sh deploy/offline/build.sh` (версия - дата и коммит,
+или своя: `sh deploy/offline/build.sh 1.0`). Получается папка `dist/itpz-<версия>`: все образы в одном архиве
+`itpz-images.tar.gz`, `docker-compose.yml` без сборки, скрипты установки и инструкция `УСТАНОВКА.txt`.
+
+Папку переносят на сервер и запускают `sh install.sh` (Linux) или
+`powershell -ExecutionPolicy Bypass -File install.ps1` (Windows, Docker Desktop). Первый запуск загружает образы
+в Docker, создаёт `.env` со случайными паролями и ключами, показывает пароль администратора и запускает систему.
+Обновление - новый комплект поверх папки и снова `install`: `.env`, данные и резервные копии сохраняются.
+
 **Резервные копии** делает сервис `backup`: ежедневно в `BACKUP_TIME` (часовой пояс `TZ`) - дамп базы и архив
 файлов в папку `BACKUP_DIR`, хранятся `BACKUP_KEEP_DAYS` дней. Копию сразу: `docker compose run --rm backup now`.
 Папку с копиями стоит регулярно уносить с сервера (другой диск, сетевое хранилище).

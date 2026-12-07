@@ -1,0 +1,31 @@
+Пояснительная записка - автономный комплект (установка без интернета)
+====================================================================
+
+Нужно: компьютер или сервер с Docker (Linux - Docker Engine с Compose v2, Windows - Docker Desktop),
+2 ядра, 4 ГБ памяти, место под файлы проектов и резервные копии.
+
+Установка
+---------
+1. Скопируйте эту папку целиком на сервер.
+2. Запустите из неё:
+     Linux:    sh install.sh
+     Windows:  powershell -ExecutionPolicy Bypass -File install.ps1
+   Скрипт загрузит образы в Docker, создаст файл .env со случайными паролями,
+   покажет пароль администратора (логин admin) и запустит систему.
+3. Откройте http://localhost:8090 (с других компьютеров - http://<адрес сервера>:8090).
+
+Порт, часовой пояс, время и срок хранения резервных копий - в .env (после правки: docker compose up -d).
+HTTPS: в .env задайте ITPZ_DOMAIN, ITPZ_TLS=internal, AUTH_SECURE_COOKIES=true и запустите
+  docker compose --profile https up -d
+
+Обновление
+----------
+Распакуйте новый комплект поверх папки (файл .env и папку backups не трогайте) и снова запустите install.sh / install.ps1.
+Данные хранятся в томах Docker и сохраняются; изменения базы применяются сами.
+
+Резервные копии
+---------------
+Каждый день в BACKUP_TIME - в папку backups. Сделать копию сейчас: docker compose run --rm backup now
+Восстановить: sh deploy/backup/restore.sh backups/<папка копии>
+
+Остановить: docker compose stop        Запустить снова: docker compose up -d

@@ -17,7 +17,8 @@ services:
 
   # Хранилище файлов: S3-совместимый шлюз SeaweedFS (вместо MinIO).
   seaweedfs:
-    image: chrislusf/seaweedfs:latest
+    # Версия закреплена: автономный комплект (deploy/offline) и сервер должны работать на одном и том же образе.
+    image: chrislusf/seaweedfs:4.48
     restart: unless-stopped
     command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json
     volumes:
@@ -26,7 +27,7 @@ services:
 
   api:
     build: .
-    image: itpz-api
+    image: itpz-api:${ITPZ_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -60,7 +61,7 @@ services:
   # Интерфейс: статика Angular и прокси /api на сервис API (один адрес - куки входа работают без CORS).
   web:
     build: ./web
-    image: itpz-web
+    image: itpz-web:${ITPZ_VERSION:-latest}
     restart: unless-stopped
     depends_on:
       - api
