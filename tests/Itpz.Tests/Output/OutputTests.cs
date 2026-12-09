@@ -83,6 +83,7 @@ public sealed class OutputTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("default-src 'none'", policy);
         Assert.Contains("sandbox", policy);
         var html = await response.Content.ReadAsStringAsync(Ct);
+        Assert.StartsWith("<!DOCTYPE html>", html);
         Assert.Contains("<html", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ПЗ-12345", html);
 

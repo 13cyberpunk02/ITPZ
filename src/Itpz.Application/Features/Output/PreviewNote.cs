@@ -32,7 +32,11 @@ public sealed class PreviewNoteHandler(WorkspaceAccess access, XslCatalog templa
             transform.Transform(input, arguments: null, writer);
         }
 
-        return new HtmlPage(output.ToString());
+        // Шаблоны Минстроя не выводят <!DOCTYPE>: без него браузер включает режим совместимости, где, например,
+        // стиль .title срабатывает и на class="Title". Портал Главгосэкспертизы показывает записку в обычном режиме.
+        var html = output.ToString();
+
+        return new HtmlPage(html.TrimStart().StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ? html : "<!DOCTYPE html>\n" + html);
     }
 }
 
