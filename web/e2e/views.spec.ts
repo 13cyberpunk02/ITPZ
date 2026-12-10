@@ -74,3 +74,29 @@ test('«Документ»: раздел, который бывает один �
   await page.reload();
   await expect(page.locator('.node__label', { hasText: 'Сипаткин' })).toBeVisible();
 });
+
+test('«Документ»: строка «Вы здесь» показывает раздел под ней, кнопка ведёт к незаполненным полям по очереди', async ({ page }) => {
+  await signInFresh(page, 'Document');
+  const project = await createProject(page.request);
+  await page.goto(`/projects/${project.id}`);
+
+  const signers = page.locator('[data-group="Signers"]').first();
+  await signers.getByRole('button', { name: 'Добавить', exact: true }).click();
+  const engineer = signers.locator('[data-group="ChiefProjectEngineer"]');
+  await engineer.getByRole('button', { name: 'Добавить', exact: true }).click();
+  const surname = engineer.getByLabel('Фамилия');
+  await surname.evaluate((element) => element.scrollIntoView({ block: 'start' }));
+  await expect(page.locator('app-here-bar')).toContainText('Главный инженер проекта');
+  await expect(page.locator('app-here-bar')).toContainText('Сведения о лицах, подписавших документацию');
+
+  // Пустой обязательный шифр записки - первое незаполненное: курсор встаёт в него, после заполнения - к следующему.
+  const next = page.getByRole('button', { name: /К следующему незаполненному/ });
+  await next.click();
+  const code = page.getByLabel('Шифр пояснительной записки');
+  await expect(code).toBeFocused();
+  await code.fill('ПЗ-1');
+  await saveSection(page);
+  await next.click();
+  await expect(code).not.toBeFocused();
+  await expect(page.locator(':focus')).toHaveCount(1);
+});

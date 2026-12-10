@@ -2,11 +2,14 @@ import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { TuiButton, TuiIcon, TuiNotificationService } from '@taiga-ui/core';
-import { TuiBadge, TuiSegmented } from '@taiga-ui/kit';
+import { TuiBadge, TuiButtonLoading, TuiSegmented } from '@taiga-ui/kit';
+import { ChecksApi } from '../../../core/api/api';
 import { NoteView } from '../../../core/api/models';
 import { toProblem } from '../../../core/api/problem';
 import { SessionStore } from '../../../core/auth/session.store';
+import { HereBar } from './here-bar';
 import { NoteOutline } from './note-outline';
+import { WorkspaceStore } from '../workspace.store';
 import { NoteSession } from './note-session';
 import { SectionEditor } from './section-editor';
 
@@ -23,7 +26,7 @@ const VIEWS: readonly { readonly value: NoteView; readonly label: string; readon
  */
 @Component({
   selector: 'app-note-page',
-  imports: [DatePipe, NoteOutline, SectionEditor, TuiBadge, TuiButton, TuiIcon, TuiSegmented],
+  imports: [DatePipe, HereBar, NoteOutline, SectionEditor, TuiBadge, TuiButton, TuiButtonLoading, TuiIcon, TuiSegmented],
   providers: [NoteSession],
   templateUrl: './note.page.html',
   styleUrl: './note.page.scss',
@@ -33,6 +36,11 @@ export class NotePage {
   private readonly user = inject(SessionStore);
   private readonly notifications = inject(TuiNotificationService);
   protected readonly session = inject(NoteSession);
+  private readonly checks = inject(ChecksApi);
+  protected readonly store = inject(WorkspaceStore);
+  /** Последнее место, к которому перешли кнопкой «К следующему незаполненному». */
+  private lastProblem: { key: string; index: number } | null = null;
+  protected readonly seeking = signal(false);
   private readonly editor = viewChild(SectionEditor);
 
   /** Из адреса страницы. */
@@ -113,6 +121,40 @@ export class NotePage {
     await this.session.saveAll();
     await this.router.navigate([], { queryParams: { step: index || null }, queryParamsHandling: 'merge' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /**
+   * К следующему незаполненному обязательному полю или ошибке - по порядку списка проверки, по кругу.
+   * Если прошлое место уже исправлено, список сдвинулся: следующее оказывается на том же номере.
+   */
+  protected async next(): Promise<void> {
+    const id = this.store.id();
+    if (!id || this.seeking()) return;
+    this.seeking.set(true);
+
+    try {
+      await this.session.saveAll();
+      // Проверка заново: сохранённый отчёт может быть старым или его ещё нет.
+      const problems = (await this.checks.run(id)).problems;
+      this.store.noteChanged();
+      if (problems.length === 0) {
+        this.notifications.open('Незаполненных обязательных полей и ошибок нет.', { appearance: 'positive', label: 'Всё заполнено' }).subscribe();
+        return;
+      }
+
+      const keyOf = (problem: { section: string; path: string; message: string }): string => `${problem.section}|${problem.path}|${problem.message}`;
+      const last = this.lastProblem;
+      const found = last ? problems.findIndex((problem) => keyOf(problem) === last.key) : -1;
+      const index = found >= 0 ? (found + 1) % problems.length : last ? last.index % problems.length : 0;
+      const target = problems[index];
+      this.lastProblem = { key: keyOf(target), index };
+
+      await this.router.navigate([], { queryParams: { section: target.section, focus: `${target.path}|${target.message}`, step: null }, queryParamsHandling: 'merge' });
+    } catch (error) {
+      this.notifications.open(toProblem(error).message, { appearance: 'negative', label: 'Не удалось перейти' }).subscribe();
+    } finally {
+      this.seeking.set(false);
+    }
   }
 
   /** Для перехода с других вкладок: сохранить несохранённое во всех открытых разделах. */

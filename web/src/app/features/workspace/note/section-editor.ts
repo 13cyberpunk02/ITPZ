@@ -244,8 +244,13 @@ export class SectionEditor {
   readonly steps = computed<readonly NoteStep[]>(() => {
     const { main, extra } = this.parts();
     const problems = this.problems();
-    const fields = main.filter((block) => block.kind !== 'sections');
+    // Выбор, в котором каждый вариант - раздел (вид объекта: линейный, производственный, непроизводственный),
+    // - отдельный шаг: это самая большая часть записки, ей не место внутри общих сведений.
+    const sectionChoice = (block: Block): block is Extract<Block, { kind: 'choice' }> =>
+      block.kind === 'choice' && block.options.length > 0 && block.options.every((option) => option.blocks.length > 0 && option.blocks.every((inner) => inner.kind === 'sections'));
+    const fields = main.filter((block) => block.kind !== 'sections' && !sectionChoice(block));
     const groupNames = new Set(main.filter((block) => block.kind === 'sections').map((block) => block.element.name));
+    for (const block of main) if (sectionChoice(block)) groupNames.add(block.key);
     const fieldProblems =
       [...problems.byField.values()].reduce((sum, list) => sum + list.filter(Boolean).length, 0) +
       [...problems.byGroup.keys()].filter((key) => !groupNames.has(key)).length +
@@ -253,6 +258,13 @@ export class SectionEditor {
     const steps: NoteStep[] = [{ label: ROOT_LABEL, blocks: [...fields, ...extra], name: null, problems: fieldProblems, hue: null }];
 
     for (const block of main) {
+      if (sectionChoice(block)) {
+        const option = block.options[this.selected(block.key)];
+        const names = option ? option.blocks.flatMap((inner) => (inner.kind === 'sections' ? [inner.element.name] : [])) : [];
+        const count = names.reduce((sum, name) => sum + this.entries(name).reduce((inner, entry) => inner + entry.problemCount, 0), 0) + (problems.byGroup.has(block.key) ? 1 : 0);
+        steps.push({ label: option?.label ?? 'Выберите вариант', blocks: [block], name: names[0] ?? null, problems: count, hue: names[0] ? (this.hues().get(names[0]) ?? null) : null });
+        continue;
+      }
       if (block.kind !== 'sections') continue;
       const entries = this.entries(block.element.name);
       const count = entries.reduce((sum, entry) => sum + entry.problemCount, 0) + (problems.byGroup.has(block.element.name) ? 1 : 0);
@@ -413,12 +425,28 @@ export class SectionEditor {
   private reveal(focus: string | null): void {
     if (!focus) return;
     this.showErrors.set(true);
-    const selector = this.problems().places.get(focus);
+    // Место - «путь|сообщение» (кнопка «К следующему незаполненному») или только путь (вкладка «Проверка»).
+    const places = this.problems().places;
+    const selector = places.get(focus) ?? [...places].find(([key]) => key.startsWith(`${focus}|`))?.[1];
 
     setTimeout(() => {
       const host = this.host.nativeElement as HTMLElement;
-      const element = (selector && host.querySelector<HTMLElement>(selector)) || host.querySelector<HTMLElement>('.notice_negative, .group_invalid, .choice_invalid');
-      if (!element) return;
+      // Раздел мог загрузиться до этой проверки и не знать о ней: тогда поле или вложенный раздел ищем
+      // по названию из сообщения («Не заполнено «Шифр пояснительной записки»»), только у самого раздела.
+      const quoted = /«(.+)»\s*$/.exec(focus.split('|').slice(1).join('|'))?.[1];
+      const text = (element: Element | null | undefined): string => (element?.textContent ?? '').replace(/\s+/g, ' ').replace(/\s*\*\s*$/, '').trim();
+      const own = (element: HTMLElement): boolean => element.parentElement?.closest('app-section-editor') === host;
+      const byLabel = quoted
+        ? [...host.querySelectorAll<HTMLElement>('app-note-field')].find((field) => own(field) && text(field.querySelector('.label')) === quoted) ??
+          [...host.querySelectorAll<HTMLElement>('[data-group]')].find((group) => own(group) && text(group.querySelector('h3')) === quoted)
+        : undefined;
+      const element =
+        (selector && host.querySelector<HTMLElement>(selector)) || byLabel || host.querySelector<HTMLElement>('.notice_negative, .group_invalid, .choice_invalid');
+      // Ошибка не у поля (например, «файл не загружен»): показать сам раздел.
+      if (!element) {
+        (host.closest<HTMLElement>('[data-path]') ?? host).scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       if (element.closest('details') && !(element.closest('details') as HTMLDetailsElement).open) (element.closest('details') as HTMLDetailsElement).open = true;
       element.scrollIntoView({ behavior: 'smooth', block: 'center' });
       element.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });

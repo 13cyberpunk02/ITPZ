@@ -5,6 +5,15 @@
     }
   </tui-segmented>
 
+  @if (store.canEdit()) {
+    <button tuiButton type="button" size="s" appearance="secondary" iconStart="@tui.arrow-down-to-line" class="next" [loading]="seeking()" (click)="next()" title="Перейти к следующему пустому обязательному полю или ошибке">
+      К следующему незаполненному
+      @if ((store.value()?.errorCount ?? 0) > 0) {
+        <span tuiBadge appearance="negative" size="s">{{ store.value()?.errorCount }}</span>
+      }
+    </button>
+  }
+
   <span class="status" role="status" aria-live="polite">
     @if (session.pending() > 0) {
       <tui-icon icon="@tui.loader" class="status__spin" /> Сохраняю…
@@ -27,6 +36,7 @@
         <app-note-outline [current]="current()" (open)="scrollTo($event)" />
       </aside>
       <section class="editor">
+        <app-here-bar />
         <app-section-editor [expand]="true" />
       </section>
     </div>
