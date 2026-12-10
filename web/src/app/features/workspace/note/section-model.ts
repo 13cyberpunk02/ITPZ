@@ -55,6 +55,8 @@ export interface SectionEntry {
   readonly keep: string | null;
   readonly title: string | null;
   readonly problemCount: number;
+  /** Есть заполненные значения: раздел без названия всё равно не «пустой». */
+  readonly filled?: boolean;
 }
 
 export interface SectionState {
@@ -237,7 +239,36 @@ export function carryOver(next: SectionState, previous: SectionState): SectionSt
   return { ...next, choices, lists };
 }
 
-const toEntry = (item: ContentItem): SectionEntry => ({ name: item.name, keep: item.path, title: item.title, problemCount: item.problemCount });
+const toEntry = (item: ContentItem): SectionEntry => ({ name: item.name, keep: item.path, title: item.title, problemCount: item.problemCount, filled: item.filled });
+
+/** Заполнен ли раздел по его ответу сервера: свои значения, атрибуты или заполненные вложенные разделы. */
+export function nodeFilled(node: ContentNode): boolean {
+  return !!node.text?.trim() || Object.values(node.attributes).some((value) => value.trim()) || node.items.some((item) => item.filled);
+}
+
+/**
+ * Оттенок раздела верхнего уровня: соседние разделы получают заметно разные цвета (шаг - золотой угол).
+ * Красные оттенки (330-40°) пропущены: красным в форме отмечаются ошибки.
+ */
+export function sectionHues(root: SchemaElement): ReadonlyMap<string, number> {
+  const hues = new Map<string, number>();
+  const walk = (particle: Particle | null | undefined): void => {
+    if (!particle) return;
+    if (particle.kind === 'element') {
+      if (particle.element.isComplex && !hues.has(particle.element.name)) hues.set(particle.element.name, Math.round(40 + ((170 + hues.size * 137.508) % 290)));
+      return;
+    }
+    particle.items.forEach(walk);
+  };
+  walk(root.complex?.content);
+  return hues;
+}
+
+/** Имя раздела верхнего уровня, в котором лежит адрес: /ExplanatoryNote[1]/Signers[1]/... → Signers. */
+export function topSection(path: string | null | undefined): string | null {
+  const step = (path ?? '').split('/').filter(Boolean)[1];
+  return step ? step.replace(/\[\d+\]$/, '') : null;
+}
 
 /** Видимые сейчас блоки: в вариантах выбора - только выбранный. */
 export function* visible(blocks: readonly Block[], choices: Readonly<Record<string, number>>): Generator<Block> {

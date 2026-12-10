@@ -24,7 +24,10 @@ import {
   initialState,
   ListEntry,
   ListOption,
+  nodeFilled,
   problemTarget,
+  sectionHues,
+  topSection,
   ROOT_LABEL,
   sameState,
   sectionCaption,
@@ -54,6 +57,8 @@ export interface NoteStep {
   readonly blocks: readonly Block[];
   /** Имя вложенного раздела верхнего уровня (для шага-раздела) - по нему находится шаг ошибки. */
   readonly name: string | null;
+  /** Оттенок раздела: тот же цвет, что в оглавлении и в виде «Документ». */
+  readonly hue: number | null;
   readonly problems: number;
 }
 
@@ -67,7 +72,12 @@ export interface NoteStep {
   imports: [FormsModule, NgTemplateOutlet, NoteField, PluralPipe, TuiBadge, TuiButton, TuiButtonLoading, TuiHeader, TuiIcon, TuiLoader, TuiRadio, TuiTitle],
   templateUrl: './section-editor.html',
   styleUrl: './section-editor.scss',
-  host: { '(document:keydown)': 'shortcut($event)' },
+  host: {
+    '(document:keydown)': 'shortcut($event)',
+    // Цвет раздела верхнего уровня: вложенные редакторы получают его от родителя.
+    '[style.--hue]': 'nested() ? null : hue()',
+    '[class.tinted]': '!nested() && hue() !== null',
+  },
 })
 export class SectionEditor {
   private readonly note = inject(NoteApi);
@@ -103,6 +113,14 @@ export class SectionEditor {
   protected readonly conflict = signal(false);
   protected readonly showErrors = signal(false);
   protected readonly crumbs = signal<readonly Crumb[]>([]);
+  /** Оттенки разделов верхнего уровня (по порядку в схеме). */
+  protected readonly hues = signal<ReadonlyMap<string, number>>(new Map());
+  /** Открыт корень записки: у каждого раздела свой цвет. Иначе - цвет раздела верхнего уровня, в котором находимся. */
+  protected readonly atRoot = computed(() => topSection(this.loaded()?.node.path) === null);
+  protected readonly hue = computed(() => {
+    const top = topSection(this.loaded()?.node.path);
+    return top === null ? null : (this.hues().get(top) ?? null);
+  });
 
   private readonly initial = signal<SectionState | null>(null);
   protected readonly state = signal<SectionState | null>(null);
@@ -232,13 +250,13 @@ export class SectionEditor {
       [...problems.byField.values()].reduce((sum, list) => sum + list.filter(Boolean).length, 0) +
       [...problems.byGroup.keys()].filter((key) => !groupNames.has(key)).length +
       problems.general.length;
-    const steps: NoteStep[] = [{ label: ROOT_LABEL, blocks: [...fields, ...extra], name: null, problems: fieldProblems }];
+    const steps: NoteStep[] = [{ label: ROOT_LABEL, blocks: [...fields, ...extra], name: null, problems: fieldProblems, hue: null }];
 
     for (const block of main) {
       if (block.kind !== 'sections') continue;
       const entries = this.entries(block.element.name);
       const count = entries.reduce((sum, entry) => sum + entry.problemCount, 0) + (problems.byGroup.has(block.element.name) ? 1 : 0);
-      steps.push({ label: block.element.label, blocks: [block], name: block.element.name, problems: count });
+      steps.push({ label: block.element.label, blocks: [block], name: block.element.name, problems: count, hue: this.hues().get(block.element.name) ?? null });
     }
 
     return steps;
@@ -371,7 +389,11 @@ export class SectionEditor {
       if (this.requested !== path) return;
 
       this.apply(node, schema);
-      if (!this.nested()) void this.buildCrumbs(formatId, node.path);
+      if (!this.nested()) {
+        void this.buildCrumbs(formatId, node.path);
+        const root = '/' + node.path.split('/').filter(Boolean)[0];
+        void this.schemas.element(formatId, root).then((rootSchema) => this.hues.set(sectionHues(rootSchema)), () => undefined);
+      }
       this.reveal(untracked(() => this.focus()));
     } catch (error) {
       if (this.requested !== path) return;
@@ -549,7 +571,7 @@ export class SectionEditor {
   protected retitle(name: string, keep: string, node: ContentNode): void {
     const title = node.trail.at(-1) ?? null;
     const update = (state: SectionState | null): SectionState | null =>
-      state ? { ...state, sections: { ...state.sections, [name]: (state.sections[name] ?? []).map((entry) => (entry.keep === keep ? { ...entry, title } : entry)) } } : state;
+      state ? { ...state, sections: { ...state.sections, [name]: (state.sections[name] ?? []).map((entry) => (entry.keep === keep ? { ...entry, title, filled: nodeFilled(node) } : entry)) } } : state;
     this.initial.update(update);
     this.state.update(update);
   }

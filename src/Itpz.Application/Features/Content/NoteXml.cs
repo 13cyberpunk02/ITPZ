@@ -178,6 +178,12 @@ public static class NoteXml
             return string.Join(' ', new[] { Field("Surname"), Field("Name"), Field("Patronymic") }.Where(part => part is not null));
         }
 
+        // Адрес: «ул. Садовая, д.107, лит. А, пом. 9Н» - по улице, дому и помещению.
+        if (Field("Street") is not null || Field("Building") is not null)
+        {
+            return string.Join(", ", new[] { Field("City") ?? Field("Settlement"), Field("Street"), Field("Building"), Field("Room") }.Where(part => part is not null));
+        }
+
         var name = leaves.FirstOrDefault(leaf => leaf.Name.LocalName.EndsWith("Name", StringComparison.Ordinal))?.Value.Trim();
         var number = Field("DocNumber") ?? Field("Number");
         var date = Field("DocDate") is { } raw && DateOnly.TryParseExact(raw, "yyyy-MM-dd", out var day) ? day.ToString("dd.MM.yyyy") : null;

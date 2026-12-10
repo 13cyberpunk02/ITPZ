@@ -491,3 +491,31 @@
   gap: 0.5rem;
   margin-top: 0.25rem;
 }
+
+// Цвет раздела верхнего уровня (--hue): бледная заливка и цветная полоса слева - сразу видно, в каком разделе находишься.
+.group_tinted {
+  border-color: hsl(var(--hue) 45% 86%);
+  border-left: 4px solid hsl(var(--hue) 60% 55%);
+  background: hsl(var(--hue) 80% 97.5%);
+
+  > .group__head h3 {
+    color: hsl(var(--hue) 55% 28%);
+  }
+
+  &.group_step {
+    border: none;
+    background: none;
+  }
+}
+
+.group_tinted .card_open,
+:host(.tinted) .card_open {
+  border-left-color: hsl(var(--hue) 60% 55%);
+}
+
+:host(.tinted) .head {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid hsl(var(--hue) 60% 55%);
+  border-radius: var(--tui-radius-m);
+  background: hsl(var(--hue) 80% 96%);
+}

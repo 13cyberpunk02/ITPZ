@@ -250,3 +250,21 @@
     }
   }
 }
+// Цвет раздела: кружок шага - в цвет раздела, как в оглавлении и в виде «Документ».
+.stepper__item_tinted:not(.stepper__item_current):not(.stepper__item_done) .stepper__num {
+  border-color: hsl(var(--hue) 55% 70%);
+  background: hsl(var(--hue) 80% 95%);
+  color: hsl(var(--hue) 55% 30%);
+}
+
+.stepper__item_tinted.stepper__item_current .stepper__num {
+  border-color: hsl(var(--hue) 60% 45%);
+  background: hsl(var(--hue) 60% 45%);
+}
+
+.step-head_tinted {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid hsl(var(--hue) 60% 55%);
+  border-radius: var(--tui-radius-m);
+  background: hsl(var(--hue) 80% 96%);
+}

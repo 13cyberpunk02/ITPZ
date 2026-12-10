@@ -4,7 +4,7 @@ import { TuiIcon, TuiLoader } from '@taiga-ui/core';
 import { TuiBadge } from '@taiga-ui/kit';
 import { NoteApi, SchemaApi } from '../../../core/api/api';
 import { WorkspaceStore } from '../workspace.store';
-import { findChild, ROOT_LABEL, sectionCaption } from './section-model';
+import { findChild, ROOT_LABEL, sectionCaption, sectionHues } from './section-model';
 
 interface OutlineNode {
   readonly path: string;
@@ -12,6 +12,8 @@ interface OutlineNode {
   readonly title: string | null;
   readonly problems: number;
   readonly hasChildren: boolean;
+  /** Оттенок раздела верхнего уровня. */
+  readonly hue?: number | null;
 }
 
 /** Оглавление записки: дерево разделов с числом ошибок; ветви подгружаются при раскрытии. */
@@ -78,12 +80,14 @@ export class NoteOutline {
 
     try {
       const [node, schema] = await Promise.all([this.note.section(workspaceId, path), this.schemas.element(formatId, path)]);
+      // У разделов верхнего уровня - свой цвет, тот же, что в форме.
+      const hues = path.split('/').filter(Boolean).length === 1 ? sectionHues(schema) : null;
       const items: OutlineNode[] = node.items
         .filter((item) => item.isSection)
         .map((item) => {
           const element = findChild(schema, item.name);
           const caption = sectionCaption(element, item);
-          return { path: item.path, label: caption.label, title: caption.title, problems: item.problemCount, hasChildren: true };
+          return { path: item.path, label: caption.label, title: caption.title, problems: item.problemCount, hasChildren: true, hue: hues?.get(item.name) ?? null };
         });
 
       this.children.update((map) => new Map(map).set(path, items));

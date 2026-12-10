@@ -71,6 +71,38 @@ public sealed class ContentTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Wrapper_section_is_titled_by_its_single_inner_section_and_marked_filled()
+    {
+        var client = await factory.UserAsync("ct-wrapper");
+        var id = (await client.CreateWorkspaceAsync()).GetProperty("id").GetString()!;
+        var root = await NodeAsync(client, id);
+        await SaveAsync(client, id, "", new { fingerprint = root.GetProperty("fingerprint").GetString(), items = new[] { new { name = "Signers" } } });
+
+        const string signers = "/ExplanatoryNote[1]/Signers[1]";
+        var wrapper = await NodeAsync(client, id, signers);
+        await SaveAsync(client, id, signers, new { fingerprint = wrapper.GetProperty("fingerprint").GetString(), items = new[] { new { name = "ChiefProjectEngineer" } } });
+
+        // Пустой раздел - не заполнен и без названия.
+        var empty = (await NodeAsync(client, id)).GetProperty("items").EnumerateArray().Single(item => item.GetProperty("name").GetString() == "Signers");
+        Assert.False(empty.GetProperty("filled").GetBoolean());
+
+        const string engineer = signers + "/ChiefProjectEngineer[1]";
+        var person = await NodeAsync(client, id, engineer);
+        var saved = await SaveAsync(client, id, engineer, new
+        {
+            fingerprint = person.GetProperty("fingerprint").GetString(),
+            items = new[] { new { name = "Surname", value = "Сипаткин" }, new { name = "Name", value = "Владислав" } },
+        });
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+
+        // Своих полей у «Лиц, подписавших документацию» нет: название - по главному инженеру, раздел заполнен.
+        var item = (await NodeAsync(client, id)).GetProperty("items").EnumerateArray().Single(item => item.GetProperty("name").GetString() == "Signers");
+        Assert.Equal("Сипаткин Владислав", item.GetProperty("title").GetString());
+        Assert.True(item.GetProperty("filled").GetBoolean());
+        Assert.Equal("Сипаткин Владислав", (await NodeAsync(client, id, signers)).GetProperty("trail")[0].GetString());
+    }
+
+    [Fact]
     public async Task Nested_sections_get_titles_and_can_be_removed()
     {
         var client = await factory.UserAsync("ct-nested");

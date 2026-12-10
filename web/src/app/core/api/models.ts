@@ -129,6 +129,8 @@ export interface ContentItem {
   readonly value: string | null;
   readonly title: string | null;
   readonly problemCount: number;
+  /** В разделе есть заполненные значения (в нём или во вложенных разделах). */
+  readonly filled: boolean;
 }
 
 export interface SectionProblem {

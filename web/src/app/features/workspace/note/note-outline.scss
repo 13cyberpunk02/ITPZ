@@ -85,3 +85,12 @@ ul {
     white-space: nowrap;
   }
 }
+
+// Раздел верхнего уровня: цветная метка слева - тот же цвет, что у раздела в форме.
+.node_tinted {
+  box-shadow: inset 3px 0 0 hsl(var(--hue) 60% 55%);
+
+  &.node_current {
+    background: hsl(var(--hue) 80% 95%);
+  }
+}

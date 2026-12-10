@@ -12,7 +12,7 @@
   @let open = isOpen(node.path);
   @let kids = children().get(node.path);
   <li role="treeitem" [attr.aria-expanded]="kids?.length ? open : null" [attr.aria-level]="level" [attr.aria-selected]="node.path === active()">
-    <div class="node" [class.node_current]="node.path === active()" [style.padding-left.rem]="(level - 1) * 0.875 + 0.25">
+    <div class="node" [class.node_current]="node.path === active()" [class.node_tinted]="node.hue != null" [style.--hue]="node.hue ?? null" [style.padding-left.rem]="(level - 1) * 0.875 + 0.25">
       @if (kids === undefined || kids.length > 0) {
         <button type="button" class="node__toggle" tabindex="-1" [attr.aria-label]="open ? 'Свернуть' : 'Развернуть'" (click)="toggle(node.path)">
           <tui-icon [icon]="open ? '@tui.chevron-down' : '@tui.chevron-right'" />

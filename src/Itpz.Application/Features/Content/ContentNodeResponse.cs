@@ -40,7 +40,7 @@ public sealed record ContentNodeResponse(
             [.. element.Elements().Select(child => ContentItemResponse.From(child, complex?.FindChild(child.Name.LocalName), problems))],
             [.. problems.Where(problem => problem.Section == path).Select(problem => new SectionProblem(problem.Path, problem.Message))],
             canEdit,
-            [.. element.AncestorsAndSelf().Reverse().Skip(1).Select(NoteXml.Title)]);
+            [.. element.Ancestors().Reverse().Skip(1).Select(NoteXml.Title), .. element.Parent is null ? Array.Empty<string?>() : [ContentItemResponse.TitleOf(element, definition)]]);
     }
 }
 
@@ -48,7 +48,8 @@ public sealed record ContentNodeResponse(
 /// <param name="IsSection">Вложенный раздел - открывается своим запросом по Path.</param>
 /// <param name="Title">Краткое название вложенного раздела (наименование, ФИО, имя файла).</param>
 /// <param name="ProblemCount">Ошибок внутри вложенного раздела (вместе с его подразделами).</param>
-public sealed record ContentItemResponse(string Name, string Path, bool IsSection, string? Value, string? Title, int ProblemCount)
+/// <param name="Filled">В разделе есть хоть одно заполненное значение (в нём самом или во вложенных разделах).</param>
+public sealed record ContentItemResponse(string Name, string Path, bool IsSection, string? Value, string? Title, int ProblemCount, bool Filled)
 {
     public static ContentItemResponse From(XElement element, ElementDef? definition, IReadOnlyList<(string Section, string Path, string Message)> problems)
     {
@@ -60,9 +61,46 @@ public sealed record ContentItemResponse(string Name, string Path, bool IsSectio
             path,
             isSection,
             isSection ? null : element.Value,
-            isSection ? NoteXml.Title(element) : null,
-            isSection ? problems.Count(problem => problem.Section == path || problem.Section.StartsWith(path + "/", StringComparison.Ordinal)) : 0);
+            isSection ? TitleOf(element, definition) : null,
+            isSection ? problems.Count(problem => problem.Section == path || problem.Section.StartsWith(path + "/", StringComparison.Ordinal)) : 0,
+            isSection ? IsFilled(element) : !string.IsNullOrWhiteSpace(element.Value));
     }
+
+    /// <summary>
+    /// Название раздела; у раздела-обёртки без своих полей («Лица, подписавшие документацию», «Адрес») -
+    /// по вложенному разделу, который встречается в нём не больше одного раза. Списки (документы, файлы)
+    /// так не подписываются: у каждого их элемента своё название.
+    /// </summary>
+    internal static string? TitleOf(XElement element, ElementDef? definition, int depth = 0)
+    {
+        if (NoteXml.Title(element) is { } own)
+        {
+            return own;
+        }
+
+        if (depth >= 3 || definition?.Type.Value is not ComplexDef complex)
+        {
+            return null;
+        }
+
+        var limits = SchemaOrder.EffectiveMax(complex);
+
+        foreach (var child in element.Elements())
+        {
+            var name = child.Name.LocalName;
+
+            if (child.HasElements && limits.GetValueOrDefault(name) == 1 && complex.FindChild(name) is { } childDefinition && TitleOf(child, childDefinition, depth + 1) is { } inner)
+            {
+                return inner;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsFilled(XElement element) => element.DescendantsAndSelf().Any(part =>
+        (!part.HasElements && !string.IsNullOrWhiteSpace(part.Value))
+        || part.Attributes().Any(attribute => !attribute.IsNamespaceDeclaration && attribute.Name.Namespace == XNamespace.None && !string.IsNullOrWhiteSpace(attribute.Value)));
 }
 
 /// <param name="Path">Точное место: поле, атрибут или сам раздел.</param>

@@ -38,7 +38,7 @@
         <ol>
           @for (item of steps(); track $index; let i = $index) {
             <li>
-              <button type="button" class="stepper__item" [class.stepper__item_current]="i === stepIndex()" [class.stepper__item_done]="i < stepIndex() && item.problems === 0" [attr.aria-current]="i === stepIndex() ? 'step' : null" (click)="goStep(i)">
+              <button type="button" class="stepper__item" [style.--hue]="item.hue" [class.stepper__item_tinted]="item.hue !== null" [class.stepper__item_current]="i === stepIndex()" [class.stepper__item_done]="i < stepIndex() && item.problems === 0" [attr.aria-current]="i === stepIndex() ? 'step' : null" (click)="goStep(i)">
                 <span class="stepper__num">
                   @if (i !== stepIndex() && item.problems === 0 && i < stepIndex()) {
                     <tui-icon icon="@tui.check" />
@@ -57,7 +57,7 @@
       </nav>
       <section class="editor">
         @if (steps()[stepIndex()]; as current) {
-          <header class="step-head">
+          <header class="step-head" [style.--hue]="current.hue" [class.step-head_tinted]="current.hue !== null">
             <span class="step-head__count">Шаг {{ stepIndex() + 1 }} из {{ steps().length }}</span>
             <h2>{{ current.label }}</h2>
             <span class="progress" aria-hidden="true"><span [style.width.%]="((stepIndex() + 1) / steps().length) * 100"></span></span>

@@ -117,7 +117,7 @@
           }
           @case ('sections') {
             @let element = block.element;
-            <section class="group" [attr.data-group]="element.name" [class.group_invalid]="problems().byGroup.has(element.name)" [class.group_step]="(step() ?? 0) > 0" [attr.aria-label]="element.label">
+            <section class="group" [attr.data-group]="element.name" [style.--hue]="atRoot() ? (hues().get(element.name) ?? null) : null" [class.group_tinted]="atRoot() && hues().has(element.name)" [class.group_invalid]="problems().byGroup.has(element.name)" [class.group_step]="(step() ?? 0) > 0" [attr.aria-label]="element.label">
               <div class="group__head">
                 <h3>{{ element.label }}</h3>
                 @if (element.minOccurs > 0) {
@@ -143,7 +143,7 @@
                                 <span class="card__title">{{ open ? 'Свернуть раздел' : (caption.title || 'Развернуть раздел') }}</span>
                               } @else {
                                 <span class="card__title">{{ caption.title || caption.label }}</span>
-                                <span class="card__kind">{{ caption.title ? caption.label : 'Не заполнен' }}</span>
+                                <span class="card__kind">{{ caption.title ? caption.label : entry.filled ? 'Заполнено' : 'Не заполнен' }}</span>
                               }
                             </span>
                             @if (entry.problemCount > 0) {
@@ -174,7 +174,7 @@
                         <tui-icon icon="@tui.file-text" class="entry__icon" />
                         <span class="entry__text">
                           <span class="entry__label">{{ caption.title || caption.label }}</span>
-                          <span class="entry__title">{{ caption.title ? caption.label : 'Не заполнен' }}</span>
+                          <span class="entry__title">{{ caption.title ? caption.label : entry.filled ? 'Заполнено' : 'Не заполнен' }}</span>
                         </span>
                         @if (entry.problemCount > 0) {
                           <span tuiBadge appearance="negative" size="s">{{ entry.problemCount }}</span>
