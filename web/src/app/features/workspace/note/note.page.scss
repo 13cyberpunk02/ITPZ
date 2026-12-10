@@ -272,3 +272,10 @@
 .next [tuiBadge] {
   margin-left: 0.375rem;
 }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-right: auto;
+}

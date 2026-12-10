@@ -100,3 +100,20 @@ test('«Документ»: строка «Вы здесь» показывае�
   await expect(code).not.toBeFocused();
   await expect(page.locator(':focus')).toHaveCount(1);
 });
+
+test('сводка записки: что заполнено и что нет, нажатие на раздел ведёт к нему', async ({ page }) => {
+  await signInFresh(page, 'Document');
+  const project = await createProject(page.request);
+  await page.goto(`/projects/${project.id}`);
+
+  await page.getByRole('button', { name: 'Сводка' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/Заполнено 0 из \d+ обязательных разделов/)).toBeVisible();
+  const signers = dialog.getByRole('button', { name: /Сведения о лицах, подписавших документацию/ });
+  await expect(signers).toContainText('Не добавлено');
+  await expect(signers).toContainText('обязательно');
+
+  await signers.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('[data-group="Signers"]').first()).toBeInViewport();
+});

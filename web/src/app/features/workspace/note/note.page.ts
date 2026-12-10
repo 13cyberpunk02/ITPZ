@@ -1,7 +1,9 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { TuiButton, TuiIcon, TuiNotificationService } from '@taiga-ui/core';
+import { TuiButton, TuiDialogService, TuiIcon, TuiNotificationService } from '@taiga-ui/core';
+import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
+import { firstValueFrom } from 'rxjs';
 import { TuiBadge, TuiButtonLoading, TuiSegmented } from '@taiga-ui/kit';
 import { ChecksApi } from '../../../core/api/api';
 import { NoteView } from '../../../core/api/models';
@@ -9,6 +11,7 @@ import { toProblem } from '../../../core/api/problem';
 import { SessionStore } from '../../../core/auth/session.store';
 import { HereBar } from './here-bar';
 import { NoteOutline } from './note-outline';
+import { NoteSummaryData, NoteSummaryDialog, NoteSummaryTarget } from './note-summary.dialog';
 import { WorkspaceStore } from '../workspace.store';
 import { NoteSession } from './note-session';
 import { SectionEditor } from './section-editor';
@@ -37,6 +40,7 @@ export class NotePage {
   private readonly notifications = inject(TuiNotificationService);
   protected readonly session = inject(NoteSession);
   private readonly checks = inject(ChecksApi);
+  private readonly dialogs = inject(TuiDialogService);
   protected readonly store = inject(WorkspaceStore);
   /** Последнее место, к которому перешли кнопкой «К следующему незаполненному». */
   private lastProblem: { key: string; index: number } | null = null;
@@ -155,6 +159,29 @@ export class NotePage {
     } finally {
       this.seeking.set(false);
     }
+  }
+
+  /** Сводка записки: что заполнено, что нет; выбранный раздел открывается. */
+  protected async summary(): Promise<void> {
+    const workspaceId = this.store.id();
+    const formatId = this.store.formatId();
+    if (!workspaceId || formatId === null) return;
+    await this.session.saveAll();
+    // Сводка - по свежей проверке: сохранённый отчёт может быть старым или его ещё нет.
+    await this.checks.run(workspaceId).then(() => this.store.noteChanged(), () => undefined);
+
+    const target = await firstValueFrom(
+      this.dialogs.open<NoteSummaryTarget | undefined>(new PolymorpheusComponent(NoteSummaryDialog), {
+        label: 'Сводка записки',
+        size: 'l',
+        data: { workspaceId, formatId } satisfies NoteSummaryData,
+      }),
+      { defaultValue: undefined },
+    );
+    if (!target) return;
+    // Пока окно закрывается, прокрутка страницы ещё заблокирована: переходим, когда оно закроется.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await this.router.navigate([], { queryParams: { section: target.section, focus: target.focus, step: null }, queryParamsHandling: 'merge' });
   }
 
   /** Для перехода с других вкладок: сохранить несохранённое во всех открытых разделах. */
