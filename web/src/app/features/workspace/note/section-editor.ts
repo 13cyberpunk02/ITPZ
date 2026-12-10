@@ -232,11 +232,13 @@ export class SectionEditor {
     };
   });
 
-  /** Основное содержимое и редко нужные атрибуты (необязательные - в свёрнутом блоке «Дополнительно»). */
+  /** Основное содержимое и служебные атрибуты (необязательные id, ссылки, оформление - в свёрнутом блоке «Дополнительно»). */
   protected readonly parts = computed(() => {
     const fileFields = this.fileSection() ? FILE_FIELDS : new Set<string>();
     const blocks = (this.loaded()?.blocks ?? []).filter((block) => !(block.kind === 'field' && fileFields.has(block.field.key)) && !(block.kind === 'sections' && fileFields.has(block.element.name)));
-    const extra = blocks.filter((block) => block.kind === 'field' && block.field.key.startsWith('@') && !block.field.required);
+    const extra = blocks.filter(
+      (block) => block.kind === 'field' && block.field.key.startsWith('@') && !block.field.required && SERVICE_ATTRIBUTES.has(block.field.key.slice(1)),
+    );
     return { main: blocks.filter((block) => !extra.includes(block)), extra };
   });
 
@@ -736,6 +738,13 @@ export class SectionEditor {
 }
 
 const FILE_FIELDS = new Set(['FileName', 'FileFormat', 'FileRelativePath', 'FileChecksum', 'SignFile']);
+
+/**
+ * Служебные атрибуты схемы: идентификаторы, ссылки между элементами, оформление. Их обычно не заполняют,
+ * поэтому необязательные прячутся в «Дополнительно». Остальные необязательные атрибуты (номер НОПРИЗ
+ * субподрядчика, гриф, код «Электронного бюджета» и т. п.) - сведения по существу и показываются сразу.
+ */
+const SERVICE_ATTRIBUTES = new Set(['id', 'ObjectID', 'ObjectIDREFS', 'SchemaLink', 'Unique', 'Title', 'align', 'description', 'KSIcode']);
 
 /** «Шифр …»: значение не соответствует → значение не соответствует (подпись уже видна над полем). */
 function stripLabel(message: string): string {
