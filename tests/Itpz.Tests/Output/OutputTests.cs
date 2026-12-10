@@ -83,7 +83,9 @@ public sealed class OutputTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Contains("default-src 'none'", policy);
         Assert.Contains("sandbox", policy);
         var html = await response.Content.ReadAsStringAsync(Ct);
+        // Как на портале Главгосэкспертизы: стандартный режим браузера и базовые стили портала до стилей шаблона.
         Assert.StartsWith("<!DOCTYPE html>", html);
+        Assert.True(html.IndexOf("p{line-height:24px}", StringComparison.Ordinal) is > 0 and var portal && portal < html.IndexOf("<style type=", StringComparison.OrdinalIgnoreCase));
         Assert.Contains("<html", html, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("ПЗ-12345", html);
 

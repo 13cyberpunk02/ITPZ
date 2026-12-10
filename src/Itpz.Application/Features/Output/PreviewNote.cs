@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml;
 using Itpz.Application.Common.Http;
 using Itpz.Application.Common.Messaging;
@@ -32,11 +33,26 @@ public sealed class PreviewNoteHandler(WorkspaceAccess access, XslCatalog templa
             transform.Transform(input, arguments: null, writer);
         }
 
-        // Шаблоны Минстроя не выводят <!DOCTYPE>: без него браузер включает режим совместимости, где, например,
-        // стиль .title срабатывает и на class="Title". Портал Главгосэкспертизы показывает записку в обычном режиме.
-        var html = output.ToString();
+        return new HtmlPage(AsOnPortal(output.ToString()));
+    }
 
-        return new HtmlPage(html.TrimStart().StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ? html : "<!DOCTYPE html>\n" + html);
+    /// <summary>
+    /// Базовые стили страницы просмотра портала Главгосэкспертизы, поверх которых там показывается записка:
+    /// сброс отступов, межстрочный интервал 1 в таблицах и 24px у абзацев. Идут до стилей шаблона, как на портале.
+    /// </summary>
+    private const string PortalStyle = "<style>*{box-sizing:border-box;line-height:1;margin:0;padding:0}html,body{font-weight:400;line-height:24px}p{line-height:24px}ul{list-style:none}</style>";
+
+    /// <summary>
+    /// Записка в том виде, в каком её показывает портал: в стандартном режиме браузера и с его базовыми стилями.
+    /// Шаблоны Минстроя не выводят &lt;!DOCTYPE&gt;: без него браузер включает режим совместимости, где, например,
+    /// стиль .title срабатывает и на class="Title".
+    /// </summary>
+    internal static string AsOnPortal(string html)
+    {
+        var head = Regex.Match(html, "<head[^>]*>", RegexOptions.IgnoreCase);
+        html = head.Success ? html.Insert(head.Index + head.Length, PortalStyle) : PortalStyle + html;
+
+        return html.TrimStart().StartsWith("<!DOCTYPE", StringComparison.OrdinalIgnoreCase) ? html : "<!DOCTYPE html>\n" + html;
     }
 }
 
