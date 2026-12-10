@@ -1,4 +1,4 @@
-import { createProject, expect, saveSection, signInFresh, test } from './fixtures';
+import { createProject, expect, saveSection, signInFresh, test, unique } from './fixtures';
 
 test('«Документ»: добавленный документ раскрывается на месте, наименование сохраняется само и попадает в заголовок карточки', async ({ page }) => {
   await signInFresh(page, 'Document');
@@ -116,4 +116,24 @@ test('сводка записки: что заполнено и что нет, �
   await signers.click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-group="Signers"]').first()).toBeInViewport();
+});
+
+test('«По разделам»: первое лицо в составе участников открывается сразу после добавления', async ({ page }) => {
+  await signInFresh(page, 'Sections');
+  // Документ раздела без участников: «Сведения о лицах…» показаны на странице документа, лица - отдельными страницами.
+  const xml =
+    '<?xml version="1.0" encoding="utf-8"?><ExplanatoryNote SchemaVersion="01.07"><LinearObject><ProjectDocumentation><Section4><SectionContent>' +
+    '<Document><DocName>Тест</DocName><ProjectDocParticipants/></Document></SectionContent></Section4></ProjectDocumentation></LinearObject></ExplanatoryNote>';
+  const response = await page.request.post('/api/workspaces/import', {
+    multipart: { Note: { name: 'note.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) }, Name: `Участники ${unique()}`, Code: `E2E-${unique()}`, Type: 'LinearObject', IsPublic: 'false' },
+  });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  const { id } = await response.json();
+
+  const document = '/ExplanatoryNote[1]/LinearObject[1]/ProjectDocumentation[1]/Section4[1]/SectionContent[1]/Document[1]';
+  await page.goto(`/projects/${id}?section=${encodeURIComponent(document)}`);
+  await page.locator('[data-group="DocParticipant"]').getByRole('button', { name: 'Добавить', exact: true }).click();
+
+  await expect(page).toHaveURL(/DocParticipant%5B1%5D|DocParticipant\[1\]/);
+  await expect(page.getByLabel('Фамилия').first()).toBeVisible();
 });

@@ -136,7 +136,7 @@
               @if (inline(element) && entries(element.name).length > 0) {
                 @if (entries(element.name)[0].keep; as keep) {
                   <div class="inline" [attr.data-path]="keep">
-                    <app-section-editor [path]="keep" [nested]="true" [expand]="expand()" [depth]="depth() + 1" (saved)="retitle(element.name, keep, $event)" />
+                    <app-section-editor [path]="keep" [nested]="true" [expand]="expand()" [depth]="depth() + 1" (open)="forward($event)" (saved)="retitle(element.name, keep, $event)" />
                   </div>
                 } @else {
                   <p class="group__empty">Сохраняется…</p>
@@ -171,7 +171,7 @@
                         </div>
                         @if (open) {
                           <div class="card__body">
-                            <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (saved)="retitle(element.name, keep, $event)" />
+                            <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (open)="forward($event)" (saved)="retitle(element.name, keep, $event)" />
                           </div>
                         }
                       </article>
@@ -257,7 +257,7 @@
                   } @else if (entry.keep; as keep) {
                     @if (expand()) {
                       <div class="entry-item__body">
-                        <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (saved)="retitleEntry(block.key, keep, $event)" />
+                        <app-section-editor [path]="keep" [nested]="true" [expand]="true" [depth]="depth() + 1" (open)="forward($event)" (saved)="retitleEntry(block.key, keep, $event)" />
                       </div>
                     } @else {
                       <button type="button" class="entry__open" (click)="navigate(keep)">

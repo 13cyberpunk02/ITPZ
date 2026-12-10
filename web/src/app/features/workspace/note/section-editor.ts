@@ -361,7 +361,7 @@ export class SectionEditor {
         }
         setTimeout(() => {
           const host = this.host.nativeElement as HTMLElement;
-          (host.closest<HTMLElement>('[data-path]') ?? host).scrollIntoView({ behavior: 'smooth', block: 'start' });
+          scrollTo(host.closest<HTMLElement>('[data-path]') ?? host, 'start');
           // Курсор - в первое поле нового раздела, если человек сам ещё не перешёл в какое-то поле (иначе, например,
           // открытый календарь даты закрылся бы).
           const active = document.activeElement;
@@ -446,11 +446,11 @@ export class SectionEditor {
         (selector && host.querySelector<HTMLElement>(selector)) || byLabel || host.querySelector<HTMLElement>('.notice_negative, .group_invalid, .choice_invalid');
       // Ошибка не у поля (например, «файл не загружен»): показать сам раздел.
       if (!element) {
-        (host.closest<HTMLElement>('[data-path]') ?? host).scrollIntoView({ behavior: 'smooth', block: 'start' });
+        scrollTo(host.closest<HTMLElement>('[data-path]') ?? host, 'start');
         return;
       }
       if (element.closest('details') && !(element.closest('details') as HTMLDetailsElement).open) (element.closest('details') as HTMLDetailsElement).open = true;
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      scrollTo(element, 'center');
       element.querySelector<HTMLElement>('input, textarea')?.focus({ preventScroll: true });
     }, 50);
   }
@@ -597,6 +597,11 @@ export class SectionEditor {
   }
 
   /** Добавить вложенный раздел: сохраняется сразу и открывается для заполнения (в виде «Документ» - тут же, карточкой). */
+  /** Переход из вложенного редактора (в виде «По разделам» - к созданной записи) поднимается до страницы. */
+  protected forward(path: string | null): void {
+    this.open.emit(path);
+  }
+
   protected async add(element: ChildElement): Promise<void> {
     const before = this.entries(element.name).length;
     this.state.update((state) =>
@@ -735,6 +740,18 @@ export class SectionEditor {
       { defaultValue: false },
     );
   }
+}
+
+/**
+ * Плавно прокрутить к месту. Пока соседние разделы догружаются, страница растёт и место может уехать
+ * за край экрана - тогда через полсекунды докрутить ещё раз.
+ */
+function scrollTo(element: HTMLElement, block: ScrollLogicalPosition): void {
+  element.scrollIntoView({ behavior: 'smooth', block });
+  setTimeout(() => {
+    const rect = element.getBoundingClientRect();
+    if (element.isConnected && (rect.bottom <= 0 || rect.top >= window.innerHeight)) element.scrollIntoView({ block });
+  }, 600);
 }
 
 const FILE_FIELDS = new Set(['FileName', 'FileFormat', 'FileRelativePath', 'FileChecksum', 'SignFile']);
