@@ -123,12 +123,25 @@
                 @if (element.minOccurs > 0) {
                   <span class="required" title="Обязательный раздел">обязательно</span>
                 }
+                @if (inline(element) && canEdit() && canRemove(element) && entries(element.name)[0]?.keep) {
+                  <button tuiIconButton type="button" appearance="flat" size="xs" iconStart="@tui.trash-2" class="group__remove" (click)="remove(element, entries(element.name)[0])">
+                    Удалить {{ element.label }}
+                  </button>
+                }
               </div>
               @if (element.annotation && element.annotation !== element.label) {
                 <p class="group__note">{{ element.annotation }}</p>
               }
 
-              @if (expand() && entries(element.name).length > 0) {
+              @if (inline(element) && entries(element.name).length > 0) {
+                @if (entries(element.name)[0].keep; as keep) {
+                  <div class="inline" [attr.data-path]="keep">
+                    <app-section-editor [path]="keep" [nested]="true" [expand]="expand()" [depth]="depth() + 1" (saved)="retitle(element.name, keep, $event)" />
+                  </div>
+                } @else {
+                  <p class="group__empty">Сохраняется…</p>
+                }
+              } @else if (expand() && entries(element.name).length > 0) {
                 <div class="cards">
                   @for (entry of entries(element.name); track entry.keep ?? $index) {
                     @if (entry.keep; as keep) {

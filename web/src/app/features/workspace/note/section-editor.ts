@@ -469,6 +469,16 @@ export class SectionEditor {
     return sectionCaption(element, { name: entry.name, path: entry.keep ?? '', title: entry.title });
   }
 
+  /**
+   * Раздел, который встречается не больше одного раза («Лица, подписавшие документацию», «Главный инженер»,
+   * «Адрес в пределах РФ»), показывается полями прямо на месте - без карточки и перехода: меньше уровней,
+   * по которым надо прокликиваться. Списки остаются карточками. В «По разделам» на корне записки разделы
+   * по-прежнему открываются переходом - иначе корень превратился бы во всю записку.
+   */
+  protected inline(element: ChildElement): boolean {
+    return element.maxOccurs === 1 && (this.expand() || !this.atRoot());
+  }
+
   protected canAdd(element: ChildElement): boolean {
     return element.maxOccurs === null || this.entries(element.name).length < element.maxOccurs;
   }
@@ -562,7 +572,7 @@ export class SectionEditor {
     if (await this.save({ quiet: true })) {
       const created = this.entries(element.name)[before];
       if (!created?.keep) return;
-      if (this.expand()) this.session.go(created.keep, null, true);
+      if (this.expand() || this.inline(element)) this.session.go(created.keep, null, true);
       else this.open.emit(created.keep);
     }
   }

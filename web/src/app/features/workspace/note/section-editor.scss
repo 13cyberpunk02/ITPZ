@@ -519,3 +519,13 @@
   border-radius: var(--tui-radius-m);
   background: hsl(var(--hue) 80% 96%);
 }
+
+// Раздел без карточки: его поля лежат прямо в рамке раздела. Кнопка удаления - справа в заголовке.
+.inline {
+  display: block;
+  scroll-margin-top: 1rem;
+}
+
+.group__remove {
+  margin-left: auto;
+}

@@ -52,3 +52,25 @@ test('без автосохранения - панель «Есть несохр
   await page.reload();
   await expect(page.getByLabel('Шифр пояснительной записки')).toHaveValue('ПЗ-555');
 });
+
+test('«Документ»: раздел, который бывает один раз, показывается полями на месте - без карточки и перехода', async ({ page }) => {
+  await signInFresh(page, 'Document');
+  const project = await createProject(page.request);
+  await page.goto(`/projects/${project.id}`);
+
+  const signers = page.locator('[data-group="Signers"]').first();
+  await signers.getByRole('button', { name: 'Добавить', exact: true }).click();
+  const engineer = signers.locator('[data-group="ChiefProjectEngineer"]');
+  await engineer.getByRole('button', { name: 'Добавить', exact: true }).click();
+
+  // Поля главного инженера - сразу в разделе, без «Развернуть раздел».
+  const surname = engineer.getByLabel('Фамилия');
+  await expect(surname).toBeVisible();
+  await expect(signers.locator('article.card')).toHaveCount(0);
+  await surname.fill('Сипаткин');
+  await saveSection(page);
+
+  // В оглавлении раздел подписан по главному инженеру, а не «не заполнен».
+  await page.reload();
+  await expect(page.locator('.node__label', { hasText: 'Сипаткин' })).toBeVisible();
+});
