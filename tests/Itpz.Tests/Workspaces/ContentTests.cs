@@ -166,6 +166,34 @@ public sealed class ContentTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Parent_fields_save_after_a_nested_section_was_edited()
+    {
+        var client = await factory.UserAsync("ct-parent");
+        var id = (await client.CreateWorkspaceAsync()).GetProperty("id").GetString()!;
+        var root = await NodeAsync(client, id);
+        var added = await SaveAsync(client, id, "", new { fingerprint = root.GetProperty("fingerprint").GetString(), items = new[] { new { name = "Signers" } } });
+        var rootFingerprint = (await added.JsonAsync()).GetProperty("fingerprint").GetString();
+
+        // Правка вложенного раздела (как на одной странице вида «Документ»)...
+        const string signers = "/ExplanatoryNote[1]/Signers[1]";
+        var wrapper = await NodeAsync(client, id, signers);
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(client, id, signers, new { fingerprint = wrapper.GetProperty("fingerprint").GetString(), items = new[] { new { name = "ChiefProjectEngineer" } } })).StatusCode);
+
+        // ...не мешает сохранить поля самого раздела с отпечатком, полученным до неё, и вложенное не теряется.
+        var saved = await SaveAsync(client, id, "", new
+        {
+            fingerprint = rootFingerprint,
+            items = new object[] { new { name = "ExplanatoryNoteNumber", value = "ПЗ-1" }, new { name = "Signers", keep = signers } },
+        });
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(Ct));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/api/workspaces/{id}/content?path={Uri.EscapeDataString(signers + "/ChiefProjectEngineer[1]")}", Ct)).StatusCode);
+
+        // Изменение полей самого раздела по-прежнему замечается.
+        var stale = await SaveAsync(client, id, "", new { fingerprint = rootFingerprint, items = new object[] { new { name = "ExplanatoryNoteNumber", value = "ПЗ-2" }, new { name = "Signers", keep = signers } } });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+    }
+
+    [Fact]
     public async Task Unknown_elements_limits_and_fields_are_rejected()
     {
         var client = await factory.UserAsync("ct-invalid");

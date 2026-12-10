@@ -121,10 +121,20 @@ public static class NoteXml
         return current;
     }
 
-    /// <summary>Отпечаток содержимого раздела: по нему сохранение понимает, что раздел успели изменить.</summary>
+    /// <summary>
+    /// Отпечаток раздела: по нему сохранение понимает, что раздел успели изменить. Учитывает атрибуты и поля
+    /// самого раздела и состав вложенных разделов, но не их содержимое: вложенные разделы сохраняются отдельно,
+    /// со своими отпечатками, и правка в них не должна мешать сохранить поля самого раздела.
+    /// </summary>
     public static string Fingerprint(XElement element)
     {
-        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(element.ToString(SaveOptions.DisableFormatting)));
+        var shallow = new XElement(
+            element.Name,
+            element.Attributes(),
+            element.HasElements
+                ? element.Elements().Select(child => child.HasElements || child.HasAttributes ? new XElement(child.Name) : new XElement(child))
+                : element.Value);
+        var bytes = SHA256.HashData(Encoding.UTF8.GetBytes(shallow.ToString(SaveOptions.DisableFormatting)));
 
         return Convert.ToHexStringLower(bytes.AsSpan(0, 12));
     }
