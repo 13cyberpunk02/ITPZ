@@ -348,7 +348,11 @@ export class SectionEditor {
         setTimeout(() => {
           const host = this.host.nativeElement as HTMLElement;
           (host.closest<HTMLElement>('[data-path]') ?? host).scrollIntoView({ behavior: 'smooth', block: 'start' });
-          if (target.edit) host.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), textarea')?.focus({ preventScroll: true });
+          // Курсор - в первое поле нового раздела, если человек сам ещё не перешёл в какое-то поле (иначе, например,
+          // открытый календарь даты закрылся бы).
+          const active = document.activeElement;
+          const typing = active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active instanceof HTMLSelectElement || (active as HTMLElement | null)?.isContentEditable;
+          if (target.edit && !typing) host.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), textarea')?.focus({ preventScroll: true });
         }, 80);
       });
     });
