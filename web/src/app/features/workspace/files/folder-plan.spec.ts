@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { ProjectFile } from '../../../core/api/models';
+import { planFolder } from './folder-plan';
+
+/** Файл, как его отдаёт выбор папки: с путём относительно выбранной папки. */
+function file(path: string, size = 10): File {
+  const blob = new File([new Uint8Array(size)], path.split('/').pop()!);
+  Object.defineProperty(blob, 'webkitRelativePath', { value: path });
+  return blob;
+}
+
+function stored(folder: string, name: string, signatures: string[] = []): ProjectFile {
+  return {
+    id: `${folder}/${name}`,
+    name,
+    folder,
+    extension: name.split('.').pop()!,
+    size: 10,
+    checksum: '00000000',
+    status: 'Unlinked',
+    createdAt: '',
+    received: 10,
+    signatures: signatures.map((signature, index) => ({ id: String(index), name: signature, size: 1, checksum: '00000000' })),
+  } as ProjectFile;
+}
+
+const signaturesOf = (plan: ReturnType<typeof planFolder>, name: string): string[] =>
+  plan.items.find((item) => item.name === name)!.signatures.map((signature) => signature.name);
+
+describe('planFolder', () => {
+  it('сопоставляет подписи по полному имени и по имени без расширения', () => {
+    const plan = planFolder(
+      [
+        file('ПД/Письмо КГИОП.pdf'),
+        file('ПД/Письмо КГИОП.p7s'),
+        file('ПД/Письмо КГИОП(vis).pdf'),
+        file('ПД/Смета.xlsx'),
+        file('ПД/Смета.xlsx.sig'),
+        file('ПД/Смета.xlsx.1.sig'),
+        file('ПД/Задание.docx'),
+        file('ПД/Задание_ГИП.sig'),
+      ],
+      [],
+      '',
+    );
+
+    expect(plan.root).toBe('ПД');
+    expect(plan.items.map((item) => item.name)).toEqual(['Задание.docx', 'Письмо КГИОП.pdf', 'Письмо КГИОП(vis).pdf', 'Смета.xlsx']);
+    expect(signaturesOf(plan, 'Письмо КГИОП.pdf')).toEqual(['Письмо КГИОП.p7s']);
+    expect(signaturesOf(plan, 'Письмо КГИОП(vis).pdf')).toEqual([]);
+    expect(signaturesOf(plan, 'Смета.xlsx')).toEqual(['Смета.xlsx.1.sig', 'Смета.xlsx.sig']);
+    expect(signaturesOf(plan, 'Задание.docx')).toEqual(['Задание_ГИП.sig']);
+    expect(plan.orphans).toEqual([]);
+  });
+
+  it('подпись из отдельной папки находит файл во всей выбранной папке, подпапки становятся папками архива', () => {
+    const plan = planFolder([file('ПД/Раздел 3/ТС.pdf'), file('ПД/Подписи/ТС.pdf.sig')], [], 'Документация');
+
+    expect(plan.items).toHaveLength(1);
+    expect(plan.items[0].folder).toBe('Документация/Раздел 3');
+    expect(signaturesOf(plan, 'ТС.pdf')).toEqual(['ТС.pdf.sig']);
+  });
+
+  it('неоднозначную или лишнюю подпись не прикрепляет, а показывает отдельно', () => {
+    const plan = planFolder([file('ПД/Отчёт.pdf'), file('ПД/Отчёт.docx'), file('ПД/Отчёт.sig'), file('ПД/Чужая.sig')], [], '');
+
+    expect(signaturesOf(plan, 'Отчёт.pdf')).toEqual([]);
+    expect(signaturesOf(plan, 'Отчёт.docx')).toEqual([]);
+    expect(plan.orphans.map((orphan) => [orphan.name, orphan.candidates])).toEqual([
+      ['Отчёт.sig', ['Отчёт.pdf', 'Отчёт.docx']],
+      ['Чужая.sig', []],
+    ]);
+  });
+
+  it('уже загруженный файл не загружается заново, отмечаются подписи, которые у него уже есть', () => {
+    const plan = planFolder([file('ПД/А.pdf'), file('ПД/А.pdf.sig'), file('ПД/А.pdf.2.sig')], [stored('', 'А.pdf', ['А.pdf.sig'])], '');
+
+    expect(plan.items[0].existing?.id).toBe('/А.pdf');
+    expect(plan.items[0].present).toEqual(['А.pdf.sig']);
+  });
+
+  it('служебные, пустые и слишком большие подписи пропускает', () => {
+    const plan = planFolder([file('ПД/Thumbs.db'), file('ПД/~$Смета.xlsx'), file('ПД/Пусто.pdf', 0), file('ПД/Большая.sig', 2 * 1024 * 1024)], [], '');
+
+    expect(plan.items).toEqual([]);
+    expect(plan.skipped.map((skip) => skip.reason)).toEqual(['пустой файл', 'подпись больше 1 МБ']);
+  });
+});

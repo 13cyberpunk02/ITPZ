@@ -3,13 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { TuiButton, TuiDialogService, TuiHint, TuiIcon, TuiInput, TuiLoader, TuiNotificationService } from '@taiga-ui/core';
 import { TUI_CONFIRM, TuiChip, TuiConfirmData, TuiProgressBar } from '@taiga-ui/kit';
 import { TuiBlockStatus } from '@taiga-ui/layout';
+import { PolymorpheusComponent } from '@taiga-ui/polymorpheus';
 import { firstValueFrom } from 'rxjs';
 import { FilesApi } from '../../../core/api/api';
 import { ProjectFile } from '../../../core/api/models';
 import { toProblem } from '../../../core/api/problem';
 import { AgoPipe, FileSizePipe, FullDatePipe, PluralPipe } from '../../../shared/text';
 import { WorkspaceStore } from '../workspace.store';
-import { Upload, Uploads } from './uploads';
+import { planFolder } from './folder-plan';
+import { FolderUploadData, FolderUploadDialog } from './folder-upload.dialog';
+import { Upload, UploadRequest, Uploads } from './uploads';
 
 const PART_SIZE = 8 * 1024 * 1024;
 
@@ -91,6 +94,31 @@ export class FilesPage {
     const files = [...(input.files ?? [])];
     input.value = '';
     this.start(files);
+  }
+
+  /** Папка целиком: показать, какие файлы и с какими подписями загрузятся, и после подтверждения - загрузить. */
+  protected async pickFolder(input: HTMLInputElement): Promise<void> {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    const id = this.store.id();
+    if (!id || files.length === 0) return;
+
+    const base = this.folder().replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim();
+    const plan = planFolder(files, this.files.value() ?? [], base);
+    if (plan.items.length === 0) {
+      this.notifications.open('В папке нет файлов для загрузки', { appearance: 'warning' }).subscribe();
+      return;
+    }
+
+    const requests = await firstValueFrom(
+      this.dialogs.open<readonly UploadRequest[] | null>(new PolymorpheusComponent(FolderUploadDialog), {
+        label: 'Загрузка папки',
+        size: 'l',
+        data: { plan } satisfies FolderUploadData,
+      }),
+      { defaultValue: null },
+    );
+    if (requests?.length) this.uploads.addMany(id, requests);
   }
 
   protected drop(event: DragEvent): void {

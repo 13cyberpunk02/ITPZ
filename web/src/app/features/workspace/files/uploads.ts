@@ -19,6 +19,19 @@ export interface Upload {
   readonly speed: number;
   readonly fileId: string | null;
   readonly result: ProjectFile | null;
+  /** Подписей к файлу и сколько из них уже добавлено. */
+  readonly signatures: number;
+  readonly signed: number;
+  /** Файл уже был в проекте - добавляются только подписи. */
+  readonly signOnly: boolean;
+}
+
+/** Файл с подписями для загрузки; existing - файл уже в проекте, нужны только подписи. */
+export interface UploadRequest {
+  readonly blob: File;
+  readonly folder: string;
+  readonly signatures: readonly File[];
+  readonly existing?: ProjectFile | null;
 }
 
 interface Job {
@@ -26,6 +39,10 @@ interface Job {
   cancelled: boolean;
   /** Продолжение ранее начатой загрузки. */
   resume: { fileId: string; nextPart: number; partSize: number } | null;
+  /** Подписи, которые ещё предстоит добавить после загрузки файла. */
+  signatures: File[];
+  /** Файл уже в проекте: загружать не нужно. */
+  existing: string | null;
 }
 
 const PARALLEL = 2;
@@ -53,8 +70,13 @@ export class Uploads {
   }
 
   add(workspaceId: string, files: readonly File[], folder: string): void {
-    for (const blob of files) {
-      this.enqueue(workspaceId, blob, folder, null);
+    this.addMany(workspaceId, files.map((blob) => ({ blob, folder, signatures: [] })));
+  }
+
+  /** Загрузка папки: файлы вместе с подписями, к уже загруженным файлам - только подписи. */
+  addMany(workspaceId: string, requests: readonly UploadRequest[]): void {
+    for (const request of requests) {
+      this.enqueue(workspaceId, request.blob, request.folder, null, request.existing?.name ?? request.blob.name, request.signatures, request.existing?.id ?? null);
     }
     this.pump();
   }
@@ -97,12 +119,27 @@ export class Uploads {
     }
   }
 
-  private enqueue(workspaceId: string, blob: File, folder: string, resume: Job['resume'], name = blob.name): void {
+  private enqueue(workspaceId: string, blob: File, folder: string, resume: Job['resume'], name = blob.name, signatures: readonly File[] = [], existing: string | null = null): void {
     const key = this.next++;
-    this.jobs.set(key, { blob, cancelled: false, resume });
+    this.jobs.set(key, { blob, cancelled: false, resume, signatures: [...signatures], existing });
     this.items.update((items) => [
       ...items,
-      { key, workspaceId, name, folder, size: blob.size, sent: 0, status: 'queued', error: null, speed: 0, fileId: resume?.fileId ?? null, result: null },
+      {
+        key,
+        workspaceId,
+        name,
+        folder,
+        size: existing ? 0 : blob.size,
+        sent: 0,
+        status: 'queued',
+        error: null,
+        speed: 0,
+        fileId: existing ?? resume?.fileId ?? null,
+        result: null,
+        signatures: signatures.length,
+        signed: 0,
+        signOnly: existing !== null,
+      },
     ]);
   }
 
@@ -122,6 +159,11 @@ export class Uploads {
     if (!job || !item) return;
 
     try {
+      if (job.existing) {
+        await this.sign(key, item.workspaceId, job.existing, job);
+        return;
+      }
+
       let fileId: string;
       let partSize: number;
       let nextPart: number;
@@ -157,13 +199,29 @@ export class Uploads {
       if (job.cancelled) return;
       this.update(key, { status: 'finishing' });
       const result = await this.withRetries(() => this.api.complete(item.workspaceId, fileId));
-      this.update(key, { status: 'done', result, sent: item.size });
-      this.jobs.delete(key);
-      this.completed.update((count) => count + 1);
+      this.update(key, { result, sent: item.size });
+      // Файл загружен: при повторе после ошибки в подписях загружать его заново не нужно.
+      job.existing = fileId;
+      await this.sign(key, item.workspaceId, fileId, job);
     } catch (error) {
       if (job.cancelled) return;
       this.update(key, { status: 'failed', error: error instanceof Error && !(error instanceof HttpErrorResponse) ? error.message : toProblem(error).message });
     }
+  }
+
+  /** Добавить подписи к загруженному файлу по одной; добавленные убираются из задания, повтор продолжит с оставшихся. */
+  private async sign(key: number, workspaceId: string, fileId: string, job: Job): Promise<void> {
+    this.update(key, { status: 'finishing' });
+    while (job.signatures.length > 0) {
+      if (job.cancelled) return;
+      const signature = job.signatures[0];
+      await this.withRetries(() => this.api.addSignature(workspaceId, fileId, signature));
+      job.signatures.shift();
+      this.items.update((items) => items.map((item) => (item.key === key ? { ...item, signed: item.signed + 1 } : item)));
+    }
+    this.update(key, { status: 'done' });
+    this.jobs.delete(key);
+    this.completed.update((count) => count + 1);
   }
 
   /** Обрыв связи и ошибки сервера повторяются с паузой; ошибки в данных - нет. */

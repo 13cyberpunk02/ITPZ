@@ -18,6 +18,11 @@
         Загрузить файлы
         <input type="file" multiple class="visually-hidden" (change)="pick($any($event.target))" />
       </label>
+
+      <label tuiButton appearance="secondary" size="m" iconStart="@tui.folder-up" class="pick pick_folder" title="Все файлы папки и подпапок вместе с подписями (.sig, .p7s, .sgn)">
+        Загрузить папку
+        <input type="file" webkitdirectory multiple class="visually-hidden" (change)="pickFolder($any($event.target))" />
+      </label>
     }
   </div>
 
@@ -31,10 +36,10 @@
               <span class="upload__name">{{ upload.folder ? upload.folder + '/' : '' }}{{ upload.name }}</span>
               <span class="upload__state">
                 @switch (upload.status) {
-                  @case ('queued') { В очереди }
+                  @case ('queued') { {{ upload.signOnly ? 'Уже в проекте, ждут подписи: ' + upload.signatures : upload.signatures > 0 ? 'В очереди, подписей: ' + upload.signatures : 'В очереди' }} }
                   @case ('uploading') { {{ upload.sent | fileSize }} из {{ upload.size | fileSize }} · {{ remaining(upload) }} }
-                  @case ('finishing') { Завершение… }
-                  @case ('done') { Загружен }
+                  @case ('finishing') { {{ upload.signatures > 0 && upload.size === upload.sent ? 'Подписи ' + upload.signed + ' из ' + upload.signatures : 'Завершение…' }} }
+                  @case ('done') { {{ upload.signOnly ? 'Подписи добавлены: ' + upload.signed : upload.signatures > 0 ? 'Загружен, подписей: ' + upload.signed : 'Загружен' }} }
                   @case ('cancelled') { Отменено }
                   @case ('failed') { {{ upload.error }} }
                 }
