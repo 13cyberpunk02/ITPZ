@@ -71,19 +71,28 @@ function split(file: File): { root: string; dir: string; name: string; path: str
   return { root, dir: parts.join('/'), name, path: parts.length > 0 ? `${parts.join('/')}/${name}` : name };
 }
 
+/** text начинается с part, и дальше идёт разделитель (точка, «_», пробел, «-», скобка). */
+function startsWithPart(text: string, part: string): boolean {
+  return text.startsWith(part) && /^[._\s(-]/.test(text.slice(part.length));
+}
+
+/** text заканчивается на part, и перед ним разделитель: «0198C583…_Раздел 9.gge» заканчивается на «Раздел 9.gge». */
+function endsWithPart(text: string, part: string): boolean {
+  return text.endsWith(part) && /[._\s)-]$/.test(text.slice(0, text.length - part.length));
+}
+
 /**
- * Насколько подпись подходит файлу: полное имя («файл.pdf.sig», «файл.pdf.1.sig») - лучше всего,
- * имя без расширения («файл.sig», «файл.p7s», «файл_подпись ГИП.sig») - хуже. 0 - не подходит.
+ * Насколько подпись подходит файлу: полное имя («файл.pdf.sig», «файл.pdf.1.sig», «<номер сертификата>_файл.pdf.sig») -
+ * лучше всего, имя без расширения («файл.sig», «файл.p7s», «файл_подпись ГИП.sig») - хуже. 0 - не подходит.
  */
 function score(signature: string, file: string): number {
-  const lower = signature.toLowerCase();
   const full = file.toLowerCase();
   const base = stem(file).toLowerCase();
   const signatureBase = stem(signature).toLowerCase();
   if (signatureBase === full) return 4;
-  if (lower.startsWith(`${full}.`) || lower.startsWith(`${full}_`) || lower.startsWith(`${full} `) || lower.startsWith(`${full}-`)) return 3;
+  if (startsWithPart(signatureBase, full) || endsWithPart(signatureBase, full)) return 3;
   if (signatureBase === base) return 2;
-  if (/^[._\s(-]/.test(signatureBase.slice(base.length)) && signatureBase.startsWith(base)) return 1;
+  if (startsWithPart(signatureBase, base) || endsWithPart(signatureBase, base)) return 1;
   return 0;
 }
 

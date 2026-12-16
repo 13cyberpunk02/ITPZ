@@ -53,6 +53,26 @@ describe('planFolder', () => {
     expect(plan.orphans).toEqual([]);
   });
 
+  it('подпись с номером сертификата перед именем файла: «<номер>_файл.gge.sig»', () => {
+    const plan = planFolder(
+      [
+        file('ПД/Раздел ПД №9_СМ_ОСР №07-01.gge'),
+        file('ПД/0198C5830093B3DCAE409F2A691822A596_Раздел ПД №9_СМ_ОСР №07-01.gge.sig'),
+        file('ПД/02A1B2C3D4E5F6_Раздел ПД №9_СМ_ОСР №07-01.gge.sig'),
+        file('ПД/07-01.gge'),
+      ],
+      [],
+      '',
+    );
+
+    expect(signaturesOf(plan, 'Раздел ПД №9_СМ_ОСР №07-01.gge')).toEqual([
+      '0198C5830093B3DCAE409F2A691822A596_Раздел ПД №9_СМ_ОСР №07-01.gge.sig',
+      '02A1B2C3D4E5F6_Раздел ПД №9_СМ_ОСР №07-01.gge.sig',
+    ]);
+    expect(signaturesOf(plan, '07-01.gge')).toEqual([]);
+    expect(plan.orphans).toEqual([]);
+  });
+
   it('подпись из отдельной папки находит файл во всей выбранной папке, подпапки становятся папками архива', () => {
     const plan = planFolder([file('ПД/Раздел 3/ТС.pdf'), file('ПД/Подписи/ТС.pdf.sig')], [], 'Документация');
 
