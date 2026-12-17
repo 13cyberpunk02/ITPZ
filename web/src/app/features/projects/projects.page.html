@@ -12,6 +12,7 @@
     </hgroup>
     @if (view() === 'projects') {
       <div class="head-actions">
+        <button tuiButton type="button" size="m" appearance="secondary" iconStart="@tui.archive-restore" (click)="restoreBackup()">Восстановить из копии</button>
         <button tuiButton type="button" size="m" appearance="secondary" iconStart="@tui.file-up" (click)="create(null, true)">Загрузить XML</button>
         <button tuiButton type="button" size="m" iconStart="@tui.plus" (click)="create()">Новый проект</button>
       </div>

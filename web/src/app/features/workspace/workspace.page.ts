@@ -111,6 +111,10 @@ export class WorkspacePage {
     return this.noteApi.xmlUrl(id);
   }
 
+  protected backupUrl(id: string): string {
+    return this.noteApi.backupUrl(id);
+  }
+
   protected packageUrl(id: string, all: boolean): string {
     return this.noteApi.packageUrl(id, all);
   }

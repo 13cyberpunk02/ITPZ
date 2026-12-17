@@ -64,6 +64,12 @@
                 <span tuiSubtitle>Только файл записки</span>
               </span>
             </a>
+            <a tuiOption role="menuitem" iconStart="@tui.database-backup" [href]="backupUrl(project.id)" (click)="downloadOpen.set(false)">
+              <span tuiTitle>
+                Резервная копия проекта
+                <span tuiSubtitle>Всё для переноса на другой сервер: записка, все файлы и подписи (.itpz)</span>
+              </span>
+            </a>
           </tui-data-list>
         </ng-template>
 

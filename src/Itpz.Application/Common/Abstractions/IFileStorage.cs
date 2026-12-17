@@ -19,6 +19,9 @@ public interface IFileStorage
     /// <summary>Поток чтения объекта; вызывающий закрывает поток.</summary>
     Task<Stream> OpenReadAsync(string key, CancellationToken cancellationToken);
 
+    /// <summary>Объекты с ключом, начинающимся с prefix, и время их изменения.</summary>
+    Task<IReadOnlyList<(string Key, DateTimeOffset Modified)>> ListAsync(string prefix, CancellationToken cancellationToken);
+
     /// <summary>Удаление объектов; отсутствующие ключи не считаются ошибкой.</summary>
     Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken);
 }

@@ -107,6 +107,23 @@ export class WorkspacesApi {
     return firstValueFrom(this.http.post<Workspace>('/api/workspaces/import', form));
   }
 
+  /** Восстановление из резервной копии: копия загружается частями, затем сервер создаёт проект. */
+  startRestore(): Promise<{ readonly id: string; readonly partSize: number }> {
+    return firstValueFrom(this.http.post<{ id: string; partSize: number }>('/api/restores', null));
+  }
+
+  restorePart(restoreId: string, number: number, content: Blob): Promise<unknown> {
+    return firstValueFrom(this.http.put(`/api/restores/${restoreId}/parts/${number}`, content, { headers: { 'Content-Type': 'application/octet-stream' } }));
+  }
+
+  completeRestore(restoreId: string, parts: number): Promise<Workspace> {
+    return firstValueFrom(this.http.post<Workspace>(`/api/restores/${restoreId}/complete`, { parts }));
+  }
+
+  cancelRestore(restoreId: string): Promise<unknown> {
+    return firstValueFrom(this.http.delete(`/api/restores/${restoreId}`));
+  }
+
   transfer(id: string, ownerId: string): Promise<Workspace> {
     return firstValueFrom(this.http.put<Workspace>(`/api/workspaces/${id}/owner`, { ownerId }));
   }
@@ -292,6 +309,11 @@ export class NoteApi {
 
   packageUrl(workspaceId: string, all = false): string {
     return `/api/workspaces/${workspaceId}/package${all ? '?all=true' : ''}`;
+  }
+
+  /** Резервная копия проекта (.itpz) - для переноса на другой сервер. */
+  backupUrl(workspaceId: string): string {
+    return `/api/workspaces/${workspaceId}/backup`;
   }
 }
 

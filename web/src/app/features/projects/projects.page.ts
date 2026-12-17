@@ -11,6 +11,7 @@ import { PROJECT_STATUSES, PROJECT_TYPES, ProjectStatus, Workspace, WorkspaceSco
 import { toProblem } from '../../core/api/problem';
 import { AgoPipe, FullDatePipe, PluralPipe } from '../../shared/text';
 import { CreateProjectDialog } from './create-project.dialog';
+import { RestoreProjectDialog } from './restore-project.dialog';
 
 type View = 'projects' | 'templates' | 'trash';
 
@@ -158,6 +159,17 @@ export class ProjectsPage {
         size: 'm',
         data: { templateId, fromFile },
       })
+      .subscribe((created) => {
+        if (created) {
+          void this.router.navigate(['/projects', created.id]);
+        }
+      });
+  }
+
+  /** Проект из резервной копии - с этого или другого сервера. */
+  protected restoreBackup(): void {
+    this.dialogs
+      .open<Workspace | undefined>(new PolymorpheusComponent(RestoreProjectDialog), { label: 'Восстановление из резервной копии', size: 'm', dismissible: false })
       .subscribe((created) => {
         if (created) {
           void this.router.navigate(['/projects', created.id]);

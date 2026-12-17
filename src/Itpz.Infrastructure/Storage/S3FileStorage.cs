@@ -94,6 +94,22 @@ internal sealed class S3FileStorage(IAmazonS3 s3, IOptions<StorageOptions> optio
         return new OwnedStream(response.ResponseStream, response);
     }
 
+    public async Task<IReadOnlyList<(string Key, DateTimeOffset Modified)>> ListAsync(string prefix, CancellationToken cancellationToken)
+    {
+        var result = new List<(string, DateTimeOffset)>();
+        var request = new ListObjectsV2Request { BucketName = Bucket, Prefix = prefix };
+
+        do
+        {
+            var response = await s3.ListObjectsV2Async(request, cancellationToken);
+            result.AddRange((response.S3Objects ?? []).Select(item => (item.Key, new DateTimeOffset(item.LastModified ?? DateTime.UtcNow, TimeSpan.Zero))));
+            request.ContinuationToken = response.IsTruncated == true ? response.NextContinuationToken : null;
+        }
+        while (request.ContinuationToken is not null);
+
+        return result;
+    }
+
     public async Task DeleteAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
     {
         foreach (var batch in keys.Chunk(DeleteBatch))

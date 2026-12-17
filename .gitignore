@@ -9,7 +9,7 @@ TestResults/
 appsettings.*.local.json
 
 # Резервные копии
-backups/
+/backups/
 
 # Автономный комплект для установки без интернета (deploy/offline/build.sh)
 dist/
