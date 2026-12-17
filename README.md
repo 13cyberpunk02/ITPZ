@@ -220,3 +220,7 @@ dotnet test --project tests/Itpz.Tests     # нужен запущенный Doc
 
 Hangfire не используется: задачи периодические и без повторов - `BackgroundService` + `PeriodicTimer`
 (`Infrastructure/Background/CleanupService.cs`). Если появятся тяжёлые задачи с очередью и повторами - подключить Hangfire с хранилищем в PostgreSQL.
+
+## Лицензия
+
+[MIT](LICENSE) © 2026 13cyberpunk02
