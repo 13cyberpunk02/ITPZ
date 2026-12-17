@@ -81,14 +81,20 @@ function endsWithPart(text: string, part: string): boolean {
   return text.endsWith(part) && /[._\s)-]$/.test(text.slice(0, text.length - part.length));
 }
 
+/** Без регистра, лишних пробелов и пробела перед точкой: «Письмо от 28.10.2024 .pdf» = «письмо от 28.10.2024.pdf». */
+function normalize(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, ' ').replace(/ \./g, '.').trim();
+}
+
 /**
  * Насколько подпись подходит файлу: полное имя («файл.pdf.sig», «файл.pdf.1.sig», «<номер сертификата>_файл.pdf.sig») -
  * лучше всего, имя без расширения («файл.sig», «файл.p7s», «файл_подпись ГИП.sig») - хуже. 0 - не подходит.
  */
 function score(signature: string, file: string): number {
-  const full = file.toLowerCase();
-  const base = stem(file).toLowerCase();
-  const signatureBase = stem(signature).toLowerCase();
+  const full = normalize(file);
+  const base = normalize(stem(file));
+  // «файл.xls (1).sig» - браузер дописывает номер копии при повторном скачивании.
+  const signatureBase = normalize(stem(signature).replace(/(\s*\(\d+\))+$/, ''));
   if (signatureBase === full) return 4;
   if (startsWithPart(signatureBase, full) || endsWithPart(signatureBase, full)) return 3;
   if (signatureBase === base) return 2;
@@ -133,11 +139,15 @@ export function planFolder(files: readonly File[], existing: readonly ProjectFil
   const signatures: { blob: File; dir: string; name: string; path: string }[] = [];
   let root = '';
 
-  for (const blob of files) {
-    const info = split(blob);
+  for (const original of files) {
+    const info = split(original);
     root ||= info.root;
     if (JUNK.test(info.name)) continue;
-    if (FORBIDDEN.test(info.name) || info.name.trim() !== info.name || info.name.length > 255) {
+    // Пробелы по краям имени сервер не принимает - убираем их (« 01 Письмо.pdf.sig» → «01 Письмо.pdf.sig»).
+    const name = info.name.trim();
+    const blob = name === info.name ? original : new File([original], name, { type: original.type, lastModified: original.lastModified });
+    info.name = name;
+    if (FORBIDDEN.test(name) || name.length === 0 || name.length > 255) {
       skipped.push({ path: info.path, reason: 'недопустимое имя файла' });
       continue;
     }
